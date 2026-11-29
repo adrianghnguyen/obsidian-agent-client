@@ -4,6 +4,12 @@ High-level overview of user-facing changes on this fork. Keep entries short — 
 
 ## [Unreleased]
 
+## 0.34.0-beta.2
+
+### Fixed
+
+- **Device-local pinned conversations** — Pin state now stays in this device’s local storage instead of syncing through `data.json`, preventing pinned threads from reopening as ghost tabs on other devices via Obsidian Sync.
+
 ## 0.34.0-beta.1
 
 ### Added
