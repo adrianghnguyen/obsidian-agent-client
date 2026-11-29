@@ -100,6 +100,13 @@ import {
 	writeAudioDeviceIdLocal,
 } from "./services/audio-device-local-storage";
 import {
+	readPinnedSessionsLocal,
+	resolvePinnedSessionsOnLoad,
+	stripPinnedFromSavedSessions,
+	writePinnedSessionsLocal,
+} from "./services/pinned-sessions-local-storage";
+import { getSessionTranscriptPath } from "./services/session-storage";
+import {
 	AgentEnvVar,
 	PresetAgentUserSettings,
 	CustomAgentSettings,
@@ -1084,6 +1091,7 @@ export default class AgentClientPlugin extends Plugin {
 		this.applyDefaultAgentOverlay();
 		const seededAudioDevice = this.applyAudioDeviceOverlay();
 		const stripHarnessPaths = this.applyHarnessCommandOverlay();
+		const migratedPinnedSessions = await this.applyPinnedSessionsOverlay();
 		this.ensureDefaultAgentId();
 		this.persistDefaultAgentLocalIfNeeded();
 
@@ -1096,7 +1104,8 @@ export default class AgentClientPlugin extends Plugin {
 			needsFloatingWindowLayoutMigration(raw) ||
 			needsFloatingIdleOpacityMigration(raw) ||
 			stripHarnessPaths ||
-			seededAudioDevice
+			seededAudioDevice ||
+			migratedPinnedSessions
 		) {
 			await this.saveSettings();
 		}
@@ -1124,9 +1133,16 @@ export default class AgentClientPlugin extends Plugin {
 			this.floatingWindowLocalStorage,
 			this.settings,
 		);
+		writePinnedSessionsLocal(
+			this.floatingWindowLocalStorage,
+			this.settings.savedSessions,
+		);
 		const syncable: AgentClientPluginSettings = {
 			...settingsForSyncedHarnessCommands(
 				settingsForSyncedSave(this.settings, this.syncedDefaultAgentId),
+			),
+			savedSessions: stripPinnedFromSavedSessions(
+				this.settings.savedSessions,
 			),
 			voiceInput: voiceInputSettingsForSyncedSave(
 				this.settings.voiceInput,
@@ -1347,6 +1363,34 @@ export default class AgentClientPlugin extends Plugin {
 			applied.localMap,
 		);
 		return applied.stripSyncedAbsolutes;
+	}
+
+	/**
+	 * Overlay this device's pinned sessions from device-scoped localStorage.
+	 * Synced `pinned` flags in data.json are ignored; on first load without
+	 * local pin state, legacy pins are adopted only when a local transcript
+	 * file exists on this machine so synced pins from another device do not
+	 * become ghost sessions.
+	 */
+	private async applyPinnedSessionsOverlay(): Promise<boolean> {
+		const adapter = this.app.vault.adapter;
+		const configDir = this.app.vault.configDir;
+		const resolved = await resolvePinnedSessionsOnLoad({
+			syncedSessions: this.settings.savedSessions,
+			localPinned: readPinnedSessionsLocal(
+				this.floatingWindowLocalStorage,
+			),
+			hasLocalTranscript: (sessionId) =>
+				adapter.exists(getSessionTranscriptPath(configDir, sessionId)),
+		});
+		this.settings.savedSessions = resolved.sessions;
+		if (resolved.seedLocal !== null) {
+			writePinnedSessionsLocal(
+				this.floatingWindowLocalStorage,
+				resolved.seedLocal,
+			);
+		}
+		return resolved.migratedLegacyCount > 0;
 	}
 
 	/**

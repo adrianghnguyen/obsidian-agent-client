@@ -96,6 +96,18 @@ function evictLeastRecentlyUsed(
 	}
 }
 
+export function getSessionsDirPath(configDir: string): string {
+	return `${configDir}/plugins/agent-client/sessions`;
+}
+
+export function getSessionTranscriptPath(
+	configDir: string,
+	sessionId: string,
+): string {
+	const safeId = sessionId.replace(/[^a-zA-Z0-9_-]/g, "_");
+	return `${getSessionsDirPath(configDir)}/${safeId}.json`;
+}
+
 export class SessionStorage {
 	private plugin: AgentClientPlugin;
 	private settingsAccess: SessionStorageSettingsAccess;
@@ -393,7 +405,7 @@ export class SessionStorage {
 	// ============================================================
 
 	private getSessionsDir(): string {
-		return `${this.plugin.app.vault.configDir}/plugins/agent-client/sessions`;
+		return getSessionsDirPath(this.plugin.app.vault.configDir);
 	}
 
 	private async ensureSessionsDir(): Promise<void> {
@@ -405,8 +417,10 @@ export class SessionStorage {
 	}
 
 	private getSessionFilePath(sessionId: string): string {
-		const safeId = sessionId.replace(/[^a-zA-Z0-9_-]/g, "_");
-		return `${this.getSessionsDir()}/${safeId}.json`;
+		return getSessionTranscriptPath(
+			this.plugin.app.vault.configDir,
+			sessionId,
+		);
 	}
 
 	/**
