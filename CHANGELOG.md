@@ -4,7 +4,7 @@ High-level overview of user-facing changes on this fork. Keep entries short — 
 
 ## [Unreleased]
 
-## 0.34.1
+## 0.34.1-beta.1
 
 Auto-jump to the top of the latest message when **Stream responses downwards** is enabled.
 

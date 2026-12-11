@@ -250,14 +250,14 @@ describe("MessageList stream downwards & turn navigation", () => {
 	it("defers jumping to latest message while tab is hidden and jumps when visible again", () => {
 		let resizeCallback: (() => void) | null = null;
 		const originalResizeObserver = globalThis.ResizeObserver;
-		globalThis.ResizeObserver = class {
+		globalThis.ResizeObserver = class implements ResizeObserver {
 			constructor(cb: ResizeObserverCallback) {
-				resizeCallback = () => cb([], this as unknown as ResizeObserver);
+				resizeCallback = () => cb([], this);
 			}
 			observe() {}
 			disconnect() {}
 			unobserve() {}
-		} as unknown as typeof ResizeObserver;
+		};
 
 		try {
 			const messages1 = [
