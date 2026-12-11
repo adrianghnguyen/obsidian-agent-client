@@ -4,6 +4,14 @@ High-level overview of user-facing changes on this fork. Keep entries short — 
 
 ## [Unreleased]
 
+## 0.34.1
+
+Auto-jump to the top of the latest message when **Stream responses downwards** is enabled.
+
+### Improved
+
+- **Stream responses downwards** — Automatically jumps to the top of the latest assistant message when it arrives (both while watching the chat and when returning from another tab), without re-scrolling during subsequent streaming chunks.
+
 ## 0.34.0
 
 Stream-downwards mode, scrollbar turn navigator rail, faster plugin startup, and device-local pinned conversations. Covers `0.34.0-beta.1`–`beta.2`.
