@@ -121,4 +121,17 @@ describe("computeStreamDownwardsSpacerHeight", () => {
 			}),
 		).toBe(0);
 	});
+
+	it("uses anchorStart when provided so the latest message can sit at viewport top", () => {
+		const height = computeStreamDownwardsSpacerHeight({
+			enabled: true,
+			clientHeight: 500,
+			lastUserStart: 600,
+			anchorStart: 800,
+			totalContentHeight: 920,
+			loadingIndicatorHeight: 0,
+		});
+		// activeTurnHeight from anchorStart = 920 - 800 = 120; 500 - 120 - 12 = 368
+		expect(height).toBe(500 - 120 - STREAM_DOWNWARDS_TOP_INSET_PX);
+	});
 });

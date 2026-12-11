@@ -135,7 +135,7 @@ describe("MessageList stream downwards & turn navigation", () => {
 		expect(onToggle).toHaveBeenCalledTimes(1);
 	});
 
-	it("anchors newly sent user prompt to the top and avoids bottom auto-follow when stream-downwards is ON", () => {
+	it("anchors newly sent user prompt, auto-jumps once to latest message top, and avoids chunk re-scrolls", () => {
 		const messages1 = [
 			userMessage("u1", "Turn 1"),
 			assistantMessage("a1", "Answer 1"),
@@ -190,7 +190,7 @@ describe("MessageList stream downwards & turn navigation", () => {
 
 		scrollToIndex.mockClear();
 
-		// Assistant streams a chunk — should NOT pull viewport to bottom
+		// Assistant reply arrives — auto-jumps once to the top of the latest message
 		const messages3 = [
 			...messages2,
 			assistantMessage("a2", "Streaming answer..."),
@@ -215,7 +215,149 @@ describe("MessageList stream downwards & turn navigation", () => {
 			} as never),
 		);
 
+		expect(scrollToIndex).toHaveBeenCalledWith(3, { align: "start" });
+
+		scrollToIndex.mockClear();
+
+		// Additional streaming chunks on the same message — should NOT re-jump
+		const messages4 = [
+			...messages2,
+			assistantMessage("a2", "Streaming answer... more text"),
+		];
+		rerender(
+			React.createElement(MessageList, {
+				messages: messages4,
+				isSending: false,
+				isSessionReady: true,
+				isRestoringSession: false,
+				agentLabel: "Agent",
+				sessionState: "ready",
+				bootStartedAtMs: 0,
+				plugin: {},
+				view,
+				traceVerbosity: "full",
+				toolCallFailureAnalysis: "lenient",
+				showLinkedNotesOnAssistantMessages: true,
+				streamResponsesDownwards: true,
+				onToggleStreamResponsesDownwards: () => {},
+				hasActivePermission: false,
+			} as never),
+		);
+
 		expect(scrollToIndex).not.toHaveBeenCalled();
+	});
+
+	it("defers jumping to latest message while tab is hidden and jumps when visible again", () => {
+		let resizeCallback: (() => void) | null = null;
+		const originalResizeObserver = globalThis.ResizeObserver;
+		globalThis.ResizeObserver = class {
+			constructor(cb: ResizeObserverCallback) {
+				resizeCallback = () => cb([], this as unknown as ResizeObserver);
+			}
+			observe() {}
+			disconnect() {}
+			unobserve() {}
+		} as unknown as typeof ResizeObserver;
+
+		try {
+			const messages1 = [
+				userMessage("u1", "Turn 1"),
+				assistantMessage("a1", "Answer 1"),
+			];
+			const { rerender } = renderMessages(messages1, {
+				isSending: false,
+				streamResponsesDownwards: true,
+				onToggleStreamResponsesDownwards: () => {},
+			});
+
+			const scroller = document.querySelector(
+				".agent-client-chat-view-messages",
+			) as HTMLElement;
+			let height = 400;
+			Object.defineProperty(scroller, "clientHeight", {
+				configurable: true,
+				get: () => height,
+			});
+			act(() => {
+				resizeCallback?.();
+			});
+
+			// User sends a prompt, then switches to another tab (height -> 0)
+			height = 0;
+			act(() => {
+				resizeCallback?.();
+			});
+			scrollToIndex.mockClear();
+
+			const messages2 = [...messages1, userMessage("u2", "Turn 2")];
+			rerender(
+				React.createElement(MessageList, {
+					messages: messages2,
+					isSending: true,
+					isSessionReady: true,
+					isRestoringSession: false,
+					agentLabel: "Agent",
+					sessionState: "ready",
+					bootStartedAtMs: 0,
+					plugin: {},
+					view,
+					traceVerbosity: "full",
+					toolCallFailureAnalysis: "lenient",
+					showLinkedNotesOnAssistantMessages: true,
+					streamResponsesDownwards: true,
+					onToggleStreamResponsesDownwards: () => {},
+					hasActivePermission: false,
+				} as never),
+			);
+
+			const messages3 = [
+				...messages2,
+				assistantMessage("a2", "Answer while away"),
+			];
+			rerender(
+				React.createElement(MessageList, {
+					messages: messages3,
+					isSending: false,
+					isSessionReady: true,
+					isRestoringSession: false,
+					agentLabel: "Agent",
+					sessionState: "ready",
+					bootStartedAtMs: 0,
+					plugin: {},
+					view,
+					traceVerbosity: "full",
+					toolCallFailureAnalysis: "lenient",
+					showLinkedNotesOnAssistantMessages: true,
+					streamResponsesDownwards: true,
+					onToggleStreamResponsesDownwards: () => {},
+					hasActivePermission: false,
+				} as never),
+			);
+
+			expect(scrollToIndex).not.toHaveBeenCalled();
+
+			// User switches back to the chat tab (height -> 400)
+			height = 400;
+			act(() => {
+				resizeCallback?.();
+			});
+
+			expect(scrollToIndex).toHaveBeenCalledWith(3, { align: "start" });
+
+			// Switching away and back again should NOT re-jump once already seen
+			scrollToIndex.mockClear();
+			height = 0;
+			act(() => {
+				resizeCallback?.();
+			});
+			height = 400;
+			act(() => {
+				resizeCallback?.();
+			});
+			expect(scrollToIndex).not.toHaveBeenCalled();
+		} finally {
+			globalThis.ResizeObserver = originalResizeObserver;
+		}
 	});
 
 	it("hides the turn rail for fewer than 2 turns and shows hover preview + click-to-jump for 2+ turns", () => {
