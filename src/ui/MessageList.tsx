@@ -137,6 +137,9 @@ export function MessageList({
 	const [activeTurnIndex, setActiveTurnIndex] = useState(-1);
 	const activeTurnIndexRef = useRef(-1);
 	const lastAnchoredUserKeyRef = useRef<string | null>(null);
+	const lastJumpedLatestKeyRef = useRef<string | null>(null);
+	const pendingLatestJumpRef = useRef(false);
+	const prevDisplayLengthRef = useRef(0);
 	// Jump-to-top chip: mounted for long latest messages; fades in at the top of
 	// the viewport when the user scrolls up from the chat bottom near the reply end.
 	const [jumpToTopLong, setJumpToTopLong] = useState(false);
@@ -234,11 +237,19 @@ export function MessageList({
 	);
 	const lastUserStart =
 		lastUserIndex >= 0 ? (getTurnItemStart(lastUserIndex) ?? -1) : -1;
+	const latestItemIndex = displayItems.length - 1;
+	const latestItemStart =
+		latestItemIndex >= 0 ? (getTurnItemStart(latestItemIndex) ?? -1) : -1;
+	const spacerAnchorStart =
+		latestItemIndex > lastUserIndex && latestItemStart >= 0
+			? latestItemStart
+			: lastUserStart;
 
 	const spacerHeight = computeStreamDownwardsSpacerHeight({
 		enabled: streamResponsesDownwards,
 		clientHeight: viewportHeight,
 		lastUserStart,
+		anchorStart: spacerAnchorStart,
 		totalContentHeight: totalVirtualSize,
 		loadingIndicatorHeight: isSending ? 36 : 0,
 	});
@@ -362,6 +373,9 @@ export function MessageList({
 			setIsAtBottom(true);
 			isAtBottomRef.current = true;
 			lastAnchoredUserKeyRef.current = null;
+			lastJumpedLatestKeyRef.current = null;
+			pendingLatestJumpRef.current = false;
+			prevDisplayLengthRef.current = 0;
 			sizeCacheRef.current.clear();
 		}
 	}, [displayItems.length]);
@@ -372,79 +386,10 @@ export function MessageList({
 		if (isSending && !prevIsSendingRef.current) {
 			// User just sent a message — next scroll should be smooth
 			scrollSmoothRef.current = true;
+			pendingLatestJumpRef.current = true;
 		}
 		prevIsSendingRef.current = isSending;
 	}, [isSending]);
-
-	// Auto-scroll on send or streaming updates
-	useEffect(() => {
-		if (displayItems.length === 0) return;
-
-		if (scrollSmoothRef.current) {
-			if (streamDownwardsRef.current) {
-				const userIdx = findLastUserDisplayIndex(displayItems);
-				const userKey = userIdx >= 0 ? displayItems[userIdx]?.key : null;
-				if (
-					userIdx >= 0 &&
-					userKey &&
-					userKey !== lastAnchoredUserKeyRef.current
-				) {
-					scrollSmoothRef.current = false;
-					lastAnchoredUserKeyRef.current = userKey;
-					window.requestAnimationFrame(() => {
-						virtualizer.scrollToIndex(userIdx, {
-							align: "start",
-						});
-						window.requestAnimationFrame(() => {
-							const container = containerRef.current;
-							const target =
-								container?.querySelector<HTMLElement>(
-									`[data-index="${userIdx}"]`,
-								);
-							if (container && target) {
-								const targetRect =
-									target.getBoundingClientRect();
-								const containerRect =
-									container.getBoundingClientRect();
-								if (targetRect.height > 0) {
-									container.scrollTop = Math.max(
-										0,
-										container.scrollTop +
-											(targetRect.top -
-												containerRect.top -
-												STREAM_DOWNWARDS_TOP_INSET_PX),
-									);
-								}
-							}
-							checkIfAtBottom();
-						});
-					});
-				} else if (!isSending) {
-					scrollSmoothRef.current = false;
-				}
-				return;
-			}
-
-			// User sent a message — smooth scroll regardless of isAtBottom
-			scrollSmoothRef.current = false;
-			window.requestAnimationFrame(() => {
-				virtualizer.scrollToIndex(displayItems.length - 1, {
-					align: "end",
-					behavior: "smooth",
-				});
-			});
-			return;
-		}
-
-		if (!streamDownwardsRef.current && isAtBottomRef.current) {
-			// Use requestAnimationFrame to ensure virtualizer has measured
-			window.requestAnimationFrame(() => {
-				virtualizer.scrollToIndex(displayItems.length - 1, {
-					align: "end",
-				});
-			});
-		}
-	}, [displayItems, isSending, virtualizer, checkIfAtBottom]);
 
 	const turnEntriesRef = useRef(turnEntries);
 	turnEntriesRef.current = turnEntries;
@@ -465,8 +410,8 @@ export function MessageList({
 		}
 	}, []);
 
-	const jumpToTurn = useCallback(
-		(displayIndex: number) => {
+	const scrollIndexToTop = useCallback(
+		(displayIndex: number, opts?: { updateTurn?: boolean }) => {
 			const container = containerRef.current;
 			if (!container) return;
 			virtualizer.scrollToIndex(displayIndex, { align: "start" });
@@ -489,10 +434,100 @@ export function MessageList({
 					}
 				}
 				checkIfAtBottom();
-				updateActiveTurn();
+				if (opts?.updateTurn) {
+					updateActiveTurn();
+				}
 			});
 		},
 		[virtualizer, checkIfAtBottom, updateActiveTurn],
+	);
+
+	// Auto-scroll on send or streaming updates
+	useEffect(() => {
+		if (displayItems.length === 0) return;
+
+		if (
+			prevDisplayLengthRef.current === 0 &&
+			!isSending &&
+			!pendingLatestJumpRef.current
+		) {
+			lastJumpedLatestKeyRef.current =
+				displayItems[displayItems.length - 1]?.key ?? null;
+		}
+		prevDisplayLengthRef.current = displayItems.length;
+
+		if (streamDownwardsRef.current) {
+			const container = containerRef.current;
+			const isVisible = Boolean(container && container.clientHeight > 0);
+			const userIdx = findLastUserDisplayIndex(displayItems);
+			const lastIdx = displayItems.length - 1;
+			const lastKey = lastIdx >= 0 ? displayItems[lastIdx]?.key : null;
+
+			if (
+				lastIdx > userIdx &&
+				lastKey &&
+				(pendingLatestJumpRef.current || isSending) &&
+				lastKey !== lastJumpedLatestKeyRef.current
+			) {
+				if (isVisible) {
+					scrollSmoothRef.current = false;
+					lastJumpedLatestKeyRef.current = lastKey;
+					pendingLatestJumpRef.current = false;
+					scrollIndexToTop(lastIdx, { updateTurn: true });
+					return;
+				}
+				pendingLatestJumpRef.current = true;
+			}
+
+			if (scrollSmoothRef.current) {
+				const userKey =
+					userIdx >= 0 ? displayItems[userIdx]?.key : null;
+				if (
+					userIdx >= 0 &&
+					userKey &&
+					userKey !== lastAnchoredUserKeyRef.current
+				) {
+					if (isVisible) {
+						scrollSmoothRef.current = false;
+						lastAnchoredUserKeyRef.current = userKey;
+						scrollIndexToTop(userIdx, { updateTurn: true });
+					} else if (!isSending) {
+						scrollSmoothRef.current = false;
+					}
+				} else if (!isSending) {
+					scrollSmoothRef.current = false;
+				}
+			}
+			return;
+		}
+
+		if (scrollSmoothRef.current) {
+			// User sent a message — smooth scroll regardless of isAtBottom
+			scrollSmoothRef.current = false;
+			window.requestAnimationFrame(() => {
+				virtualizer.scrollToIndex(displayItems.length - 1, {
+					align: "end",
+					behavior: "smooth",
+				});
+			});
+			return;
+		}
+
+		if (isAtBottomRef.current) {
+			// Use requestAnimationFrame to ensure virtualizer has measured
+			window.requestAnimationFrame(() => {
+				virtualizer.scrollToIndex(displayItems.length - 1, {
+					align: "end",
+				});
+			});
+		}
+	}, [displayItems, isSending, virtualizer, scrollIndexToTop]);
+
+	const jumpToTurn = useCallback(
+		(displayIndex: number) => {
+			scrollIndexToTop(displayIndex, { updateTurn: true });
+		},
+		[scrollIndexToTop],
 	);
 
 	// Latest scroll handler without re-registering the listener on each
@@ -502,6 +537,10 @@ export function MessageList({
 	updateJumpToTopRef.current = updateJumpToTop;
 	const updateActiveTurnRef = useRef(updateActiveTurn);
 	updateActiveTurnRef.current = updateActiveTurn;
+	const displayItemsRef = useRef(displayItems);
+	displayItemsRef.current = displayItems;
+	const scrollIndexToTopRef = useRef(scrollIndexToTop);
+	scrollIndexToTopRef.current = scrollIndexToTop;
 
 	// Set up scroll event listener and viewport height tracking
 	useEffect(() => {
@@ -509,10 +548,34 @@ export function MessageList({
 		if (!container) return;
 
 		const syncViewportHeight = () => {
+			const prevHeight = viewportHeightRef.current;
 			const nextHeight = container.clientHeight;
-			if (nextHeight !== viewportHeightRef.current) {
+			if (nextHeight !== prevHeight) {
 				viewportHeightRef.current = nextHeight;
 				setViewportHeight(nextHeight);
+				if (
+					prevHeight === 0 &&
+					nextHeight > 0 &&
+					streamDownwardsRef.current &&
+					pendingLatestJumpRef.current
+				) {
+					const items = displayItemsRef.current;
+					const lastIdx = items.length - 1;
+					const lastKey = lastIdx >= 0 ? items[lastIdx]?.key : null;
+					if (
+						lastIdx >= 0 &&
+						lastKey &&
+						lastKey !== lastJumpedLatestKeyRef.current
+					) {
+						lastJumpedLatestKeyRef.current = lastKey;
+						pendingLatestJumpRef.current = false;
+						window.requestAnimationFrame(() => {
+							scrollIndexToTopRef.current(lastIdx, {
+								updateTurn: true,
+							});
+						});
+					}
+				}
 			}
 		};
 

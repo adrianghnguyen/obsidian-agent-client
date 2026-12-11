@@ -16,6 +16,8 @@ export interface StreamDownwardsSpacerInput {
 	clientHeight: number;
 	/** Offset (px) of the latest user turn from the top of the virtual list. */
 	lastUserStart: number;
+	/** Optional offset (px) of the anchored target (e.g. latest message) overriding `lastUserStart`. */
+	anchorStart?: number;
 	/** Total virtualized content height (px) before the spacer. */
 	totalContentHeight: number;
 	/** Extra height (px) occupied by an active loading indicator below the list. */
@@ -48,12 +50,16 @@ export function findLastUserDisplayIndex(
 export function computeStreamDownwardsSpacerHeight(
 	input: StreamDownwardsSpacerInput,
 ): number {
-	if (!input.enabled || input.clientHeight <= 0 || input.lastUserStart < 0) {
+	const anchorStart =
+		input.anchorStart !== undefined && input.anchorStart >= 0
+			? input.anchorStart
+			: input.lastUserStart;
+	if (!input.enabled || input.clientHeight <= 0 || anchorStart < 0) {
 		return 0;
 	}
 
 	const activeTurnHeight =
-		Math.max(0, input.totalContentHeight - input.lastUserStart) +
+		Math.max(0, input.totalContentHeight - anchorStart) +
 		Math.max(0, input.loadingIndicatorHeight ?? 0);
 	const topInset = input.topInsetPx ?? STREAM_DOWNWARDS_TOP_INSET_PX;
 
