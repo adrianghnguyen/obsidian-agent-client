@@ -41,18 +41,30 @@ describe("session history antigravity fixture", () => {
 		).toBe("antigravity");
 	});
 
-	it("lists antigravity past sessions when opening history on the sandbox vault", () => {
-		expect(HISTORY_OPEN_FILTER_BY_VAULT_DEFAULT).toBe(false);
+	it("filters to current vault by default and includes other vaults when unchecked", () => {
+		expect(HISTORY_OPEN_FILTER_BY_VAULT_DEFAULT).toBe(true);
 
-		const listed = buildOpenHistoryLocalList(fixture.savedSessions, {
+		const defaultListed = buildOpenHistoryLocalList(fixture.savedSessions, {
 			currentCwd: fixture.sandboxVaultCwd,
 		});
 
-		const harvest = listed.find((s) => s.sessionId === HARVEST_ID);
+		expect(defaultListed.length).toBe(2);
+		expect(
+			defaultListed.every((s) => s.cwd === fixture.sandboxVaultCwd),
+		).toBe(true);
+		expect(
+			defaultListed.find((s) => s.sessionId === HARVEST_ID),
+		).toBeUndefined();
+
+		const allVaults = buildOpenHistoryLocalList(fixture.savedSessions, {
+			filterByCurrentVault: false,
+			currentCwd: fixture.sandboxVaultCwd,
+		});
+		const harvest = allVaults.find((s) => s.sessionId === HARVEST_ID);
 		expect(harvest?.agentId).toBe("antigravity");
 		expect(harvest?.title).toMatch(/harvest loop/i);
 
-		const notes = listed.find((s) => s.sessionId === NOTES_FOLDER_ID);
+		const notes = allVaults.find((s) => s.sessionId === NOTES_FOLDER_ID);
 		expect(notes?.agentId).toBe("antigravity");
 		expect(notes?.cwd).toBe("C:\\Obsidian");
 	});

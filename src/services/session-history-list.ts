@@ -1,7 +1,8 @@
 /**
  * Pure helpers for Session History listing (all local harnesses).
  *
- * Opening history must not drop other-cwd / other-agent rows by default.
+ * Opening history filters to the current vault by default; users can uncheck
+ * "Show current vault only" to view sessions from other vaults/cwds.
  */
 
 import type { SavedSessionInfo } from "../types/session";
@@ -9,9 +10,9 @@ import { compareSessionsPinnedFirst } from "./session-history-pin";
 
 /**
  * Default for "Show current vault only" when the history modal opens.
- * False = list every local session across harnesses and cwds.
+ * True = filter to the current vault's cwd unless unchecked by the user.
  */
-export const HISTORY_OPEN_FILTER_BY_VAULT_DEFAULT = false;
+export const HISTORY_OPEN_FILTER_BY_VAULT_DEFAULT = true;
 
 export function sortSavedSessionsByUpdatedAt(
 	sessions: SavedSessionInfo[],
