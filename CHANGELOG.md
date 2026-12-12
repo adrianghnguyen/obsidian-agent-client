@@ -4,6 +4,14 @@ High-level overview of user-facing changes on this fork. Keep entries short — 
 
 ## [Unreleased]
 
+## 0.34.1-beta.2
+
+Default **Session History** to showing the current vault only.
+
+### Improved
+
+- **Session History** — **Show current vault only** is now checked by default when opening history; uncheck it to include sessions from other vaults.
+
 ## 0.34.1-beta.1
 
 Auto-jump to the top of the latest message when **Stream responses downwards** is enabled.
