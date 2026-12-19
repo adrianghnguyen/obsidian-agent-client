@@ -4,6 +4,15 @@ High-level overview of user-facing changes on this fork. Keep entries short — 
 
 ## [Unreleased]
 
+## 0.34.1-beta.3
+
+Fix Windows `PATH` expansion when launching agents and improve overflowing input toolbar dropdowns.
+
+### Fixed
+
+- **Windows `PATH` environment** — Preserve existing `Path` casing instead of creating a duplicate `PATH` key, and expand `REG_EXPAND_SZ` placeholders (such as `%SystemRoot%`) when merging registry `PATH` entries so child processes and PowerShell resolve correctly.
+- **Input toolbar overflow** — Wrap and truncate overflowing dropdown controls in the composer toolbar cleanly on narrow panes.
+
 ## 0.34.1-beta.2
 
 Default **Session History** to showing the current vault only.
