@@ -31,6 +31,7 @@ import type AgentClientPlugin from "../plugin";
 import {
 	convertWindowsPathToWsl,
 	getEnhancedWindowsEnv,
+	getEnvPathKey,
 	prepareShellCommand,
 	buildWslEnv,
 } from "../utils/platform";
@@ -211,8 +212,9 @@ export class AcpClient {
 		const nodeDir = resolveNodeDirectory(this.plugin.settings.nodePath);
 		if (nodeDir) {
 			const separator = Platform.isWin ? ";" : ":";
-			baseEnv.PATH = baseEnv.PATH
-				? `${nodeDir}${separator}${baseEnv.PATH}`
+			const pathKey = Platform.isWin ? getEnvPathKey(baseEnv) : "PATH";
+			baseEnv[pathKey] = baseEnv[pathKey]
+				? `${nodeDir}${separator}${baseEnv[pathKey]}`
 				: nodeDir;
 			this.logger.log(
 				"[AcpClient] Node.js directory added to PATH:",

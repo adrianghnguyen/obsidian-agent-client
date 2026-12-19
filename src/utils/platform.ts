@@ -105,9 +105,40 @@ export function getFullWindowsPath(): string | null {
 }
 
 /**
- * Parse the output of `reg query` command to extract the PATH value.
+ * Expand `%VAR%` placeholders in a Windows registry value using `env`
+ * with case-insensitive variable name lookup. Unresolved placeholders are left intact.
  */
-function parseRegQueryOutput(output: string): string | null {
+export function expandWindowsEnvVars(
+	value: string,
+	env: NodeJS.ProcessEnv = process.env,
+): string {
+	return value.replace(/%([^%]+)%/g, (match, name: string) => {
+		const lowerName = name.toLowerCase();
+		const key = Object.keys(env).find(
+			(k) => k.toLowerCase() === lowerName,
+		);
+		const resolved = key !== undefined ? env[key] : undefined;
+		return resolved !== undefined ? resolved : match;
+	});
+}
+
+/**
+ * Find the existing PATH environment variable key case-insensitively
+ * (Windows `process.env` commonly uses `Path` rather than `PATH`).
+ * Returns `"PATH"` when no matching key is present.
+ */
+export function getEnvPathKey(env: NodeJS.ProcessEnv): string {
+	return Object.keys(env).find((k) => k.toLowerCase() === "path") ?? "PATH";
+}
+
+/**
+ * Parse the output of `reg query` command to extract the PATH value.
+ * Expands `%VAR%` placeholders when the registry entry type is `REG_EXPAND_SZ`.
+ */
+function parseRegQueryOutput(
+	output: string,
+	env: NodeJS.ProcessEnv = process.env,
+): string | null {
 	// Registry output format:
 	// HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\Session Manager\Environment
 	//     Path    REG_EXPAND_SZ    C:\Windows\system32;C:\Windows;...
@@ -117,9 +148,13 @@ function parseRegQueryOutput(output: string): string | null {
 		// Look for lines containing "Path" and "REG_"
 		if (trimmed.toLowerCase().startsWith("path")) {
 			// Split by REG_SZ or REG_EXPAND_SZ and take the value part
-			const match = trimmed.match(/Path\s+REG_(?:EXPAND_)?SZ\s+(.+)/i);
+			const match = trimmed.match(/Path\s+(REG_(?:EXPAND_)?SZ)\s+(.+)/i);
 			if (match) {
-				return match[1].trim();
+				const regType = match[1].toUpperCase();
+				const rawValue = match[2].trim();
+				return regType === "REG_EXPAND_SZ"
+					? expandWindowsEnvVars(rawValue, env)
+					: rawValue;
 			}
 		}
 	}
@@ -147,8 +182,11 @@ export function getEnhancedWindowsEnv(
 		return baseEnv;
 	}
 
-	// Merge the full PATH with any existing PATH modifications
-	const existingPath = baseEnv.PATH || "";
+	// Merge the full PATH with any existing PATH modifications.
+	// Windows env keys are case-insensitive (process.env typically has "Path"),
+	// so look up and update the existing key instead of creating a duplicate "PATH".
+	const pathKey = getEnvPathKey(baseEnv);
+	const existingPath = baseEnv[pathKey] || "";
 	const existingPaths = existingPath.split(";").filter((p) => p.length > 0);
 	const fullPaths = fullPath.split(";").filter((p) => p.length > 0);
 
@@ -163,7 +201,7 @@ export function getEnhancedWindowsEnv(
 
 	return {
 		...baseEnv,
-		PATH: combinedPaths.join(";"),
+		[pathKey]: combinedPaths.join(";"),
 	};
 }
 
