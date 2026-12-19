@@ -296,14 +296,6 @@ export function SearchableModelDropdown({
 				}}
 			>
 				<span className="agent-client-toolbar-dropdown-label-area">
-					{items.map((item) => (
-						<span
-							key={item.value}
-							className="agent-client-toolbar-dropdown-sizer"
-						>
-							{item.label}
-						</span>
-					))}
 					<span className="agent-client-toolbar-dropdown-label">
 						{chipLabel}
 					</span>
