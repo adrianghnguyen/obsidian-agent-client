@@ -1,3 +1,4 @@
+import { join } from "path";
 import { describe, it, expect } from "vitest";
 import {
 	discoverLocalSlashCommands,
@@ -123,7 +124,7 @@ describe("localSlashCommandRoots", () => {
 		expect(roots.map((r) => r.path)).toEqual([
 			".agents/skills",
 			".gemini/skills",
-			"/home/me/.gemini/skills",
+			join("/home/me", ".gemini", "skills"),
 		]);
 		expect(roots.some((r) => r.source === "cursor-commands")).toBe(false);
 	});

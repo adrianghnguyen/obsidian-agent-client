@@ -1,4 +1,5 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
+import { execSync } from "child_process";
 import { Platform } from "obsidian";
 import {
 	convertWindowsPathToWsl,
@@ -10,8 +11,20 @@ import {
 	wrapCommandForWsl,
 	prepareShellCommand,
 	buildWslEnv,
+	expandWindowsEnvVars,
+	getEnvPathKey,
+	getEnhancedWindowsEnv,
+	clearWindowsPathCache,
 	isSameDirectory,
 } from "../src/utils/platform";
+
+vi.mock("child_process", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("child_process")>();
+	return {
+		...actual,
+		execSync: vi.fn(actual.execSync),
+	};
+});
 
 const WSL_EXE = "C:\\Windows\\System32\\wsl.exe";
 
@@ -371,5 +384,79 @@ describe("isSameDirectory", () => {
 	it("is case-sensitive off Windows", () => {
 		Platform.isWin = false;
 		expect(isSameDirectory("/mnt/c/Foo", "/mnt/c/foo")).toBe(false);
+	});
+});
+
+describe("expandWindowsEnvVars", () => {
+	it("expands %VAR% placeholders case-insensitively", () => {
+		const env = { SystemRoot: "C:\\WINDOWS" };
+		expect(
+			expandWindowsEnvVars(
+				"%SystemRoot%\\system32;%SYSTEMROOT%\\System32\\WindowsPowerShell\\v1.0\\",
+				env,
+			),
+		).toBe(
+			"C:\\WINDOWS\\system32;C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\",
+		);
+	});
+
+	it("leaves unknown placeholders unchanged", () => {
+		expect(expandWindowsEnvVars("%UNKNOWN_VAR%\\bin", {})).toBe(
+			"%UNKNOWN_VAR%\\bin",
+		);
+	});
+});
+
+describe("getEnvPathKey", () => {
+	it("finds existing mixed-case Path key", () => {
+		expect(getEnvPathKey({ Path: "C:\\Windows" })).toBe("Path");
+	});
+
+	it("finds existing uppercase PATH key", () => {
+		expect(getEnvPathKey({ PATH: "/usr/bin" })).toBe("PATH");
+	});
+
+	it("defaults to PATH when absent", () => {
+		expect(getEnvPathKey({ FOO: "bar" })).toBe("PATH");
+	});
+});
+
+describe("getEnhancedWindowsEnv", () => {
+	beforeEach(() => {
+		clearWindowsPathCache();
+		vi.mocked(execSync).mockReset();
+	});
+
+	it("updates mixed-case Path in place without adding duplicate PATH and expands REG_EXPAND_SZ", () => {
+		Platform.isWin = true;
+		const origSystemRoot = process.env.SystemRoot;
+		process.env.SystemRoot = "C:\\WINDOWS";
+		try {
+			vi.mocked(execSync)
+				.mockReturnValueOnce(
+					"HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment\r\n" +
+						"    Path    REG_EXPAND_SZ    %SystemRoot%\\system32;%SYSTEMROOT%\\System32\\WindowsPowerShell\\v1.0\\\r\n",
+				)
+				.mockReturnValueOnce(
+					"HKEY_CURRENT_USER\\Environment\r\n" +
+						"    Path    REG_EXPAND_SZ    C:\\Users\\me\\bin\r\n",
+				);
+
+			const enhanced = getEnhancedWindowsEnv({
+				Path: "C:\\Custom\\bin;C:\\WINDOWS\\system32",
+			});
+
+			expect(Object.keys(enhanced)).toEqual(["Path"]);
+			expect(enhanced.PATH).toBeUndefined();
+			expect(enhanced.Path).toBe(
+				"C:\\Custom\\bin;C:\\WINDOWS\\system32;C:\\Users\\me\\bin;C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\",
+			);
+		} finally {
+			if (origSystemRoot === undefined) {
+				delete process.env.SystemRoot;
+			} else {
+				process.env.SystemRoot = origSystemRoot;
+			}
+		}
 	});
 });
