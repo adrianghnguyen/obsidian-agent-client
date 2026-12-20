@@ -4,6 +4,16 @@ High-level overview of user-facing changes on this fork. Keep entries short — 
 
 ## [Unreleased]
 
+## 0.34.1-beta.5
+
+Make per-message conversation forks feel immediate and clarify when a new session is still booting.
+
+### Improved
+
+- **Instant forked transcript** — Per-message forks now display the sliced conversation immediately while the new agent session connects in the background, instead of waiting on a blank screen until cold boot finishes.
+- **Single-boot custom directory forks** — Forking from a chat in a custom working directory now passes that directory up front so the new view boots once instead of starting in the vault root and restarting.
+- **Reusable connecting status banner** — A compact banner above the composer now shows the live connecting timer and notes that messages sent while booting will be queued until ready.
+
 ## 0.34.1-beta.4
 
 Significantly faster Obsidian startup when floating chat is enabled with no pinned sessions, plus non-blocking Windows `PATH` lookups.
