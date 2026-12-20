@@ -231,6 +231,7 @@ export class FloatingViewContainer implements IChatViewContainer {
 		initialAgentId?: string,
 		restoreSessionId?: string,
 		freshPlacementKey?: string,
+		initialCwd?: string,
 	): void {
 		this.root = createRoot(this.containerEl);
 		this.root.render(
@@ -240,6 +241,7 @@ export class FloatingViewContainer implements IChatViewContainer {
 				initialExpanded={initialExpanded}
 				initialPosition={initialPosition}
 				initialAgentId={initialAgentId}
+				initialCwd={initialCwd}
 				initialRestoreSessionId={restoreSessionId}
 				freshPlacementKey={freshPlacementKey}
 				onRegisterCallbacks={(cbs) => {
@@ -411,6 +413,7 @@ interface TabPanelSpec {
 	initialAgentId?: string;
 	restoreSessionId?: string;
 	freshPlacementKey?: string;
+	initialCwd?: string;
 }
 
 interface FloatingTabbedShellApi {
@@ -419,6 +422,7 @@ interface FloatingTabbedShellApi {
 		initialAgentId?: string,
 		restoreSessionId?: string,
 		freshPlacementKey?: string,
+		initialCwd?: string,
 	) => void;
 	removeTab: (viewId: string) => void;
 	activateTab: (viewId: string) => void;
@@ -627,6 +631,7 @@ export class FloatingTabbedShell {
 							pending.initialAgentId,
 							pending.restoreSessionId,
 							pending.freshPlacementKey,
+							pending.initialCwd,
 						);
 					}
 					this.pendingTabs = [];
@@ -653,6 +658,7 @@ export class FloatingTabbedShell {
 		explicitViewId?: string,
 		restoreSessionId?: string,
 		freshPlacementKey?: string,
+		initialCwd?: string,
 	): FloatingTabContainer {
 		const container = new FloatingTabContainer(
 			this,
@@ -667,6 +673,7 @@ export class FloatingTabbedShell {
 			initialAgentId,
 			restoreSessionId,
 			freshPlacementKey,
+			initialCwd,
 		};
 		if (this.api) {
 			this.api.addTab(
@@ -674,6 +681,7 @@ export class FloatingTabbedShell {
 				spec.initialAgentId,
 				spec.restoreSessionId,
 				spec.freshPlacementKey,
+				spec.initialCwd,
 			);
 			this.api.activateTab(spec.viewId);
 		} else {
@@ -814,6 +822,7 @@ interface FloatingChatComponentProps {
 	initialPosition?: { x: number; y: number };
 	/** Agent to launch (from an agent button's pin); default agent when omitted. */
 	initialAgentId?: string;
+	initialCwd?: string;
 	initialRestoreSessionId?: string;
 	freshPlacementKey?: string;
 	onRegisterCallbacks?: (callbacks: ChatPanelCallbacks) => void;
@@ -829,6 +838,7 @@ function FloatingChatComponent({
 	initialExpanded = false,
 	initialPosition,
 	initialAgentId,
+	initialCwd,
 	initialRestoreSessionId,
 	freshPlacementKey,
 	onRegisterCallbacks,
@@ -1056,6 +1066,7 @@ function FloatingChatComponent({
 						variant="floating"
 						viewId={viewId}
 						initialAgentId={initialAgentId}
+						initialCwd={initialCwd}
 						initialRestoreSessionId={initialRestoreSessionId}
 						freshPlacementKey={freshPlacementKey}
 						onRegisterCallbacks={onRegisterCallbacks}
@@ -1094,6 +1105,7 @@ function FloatingTabPanel({
 	plugin,
 	viewId,
 	initialAgentId,
+	initialCwd,
 	restoreSessionId,
 	freshPlacementKey,
 	isActive,
@@ -1107,6 +1119,7 @@ function FloatingTabPanel({
 	plugin: AgentClientPlugin;
 	viewId: string;
 	initialAgentId?: string;
+	initialCwd?: string;
 	restoreSessionId?: string;
 	freshPlacementKey?: string;
 	isActive: boolean;
@@ -1163,6 +1176,7 @@ function FloatingTabPanel({
 					variant="floating"
 					viewId={viewId}
 					initialAgentId={initialAgentId}
+					initialCwd={initialCwd}
 					initialRestoreSessionId={restoreSessionId}
 					freshPlacementKey={freshPlacementKey}
 					onRegisterCallbacks={onRegisterCallbacks}
@@ -1498,12 +1512,24 @@ function FloatingTabbedShellComponent({
 
 	useEffect(() => {
 		const api: FloatingTabbedShellApi = {
-			addTab: (viewId, initialAgentId, restoreSessionId, freshPlacementKey) => {
+			addTab: (
+				viewId,
+				initialAgentId,
+				restoreSessionId,
+				freshPlacementKey,
+				initialCwd,
+			) => {
 				setTabs((prev) => {
 					if (prev.some((t) => t.viewId === viewId)) return prev;
 					return [
 						...prev,
-						{ viewId, initialAgentId, restoreSessionId, freshPlacementKey },
+						{
+							viewId,
+							initialAgentId,
+							restoreSessionId,
+							freshPlacementKey,
+							initialCwd,
+						},
 					];
 				});
 				activeTabIdRef.current = viewId;
@@ -1658,6 +1684,7 @@ function FloatingTabbedShellComponent({
 							plugin={plugin}
 							viewId={tab.viewId}
 							initialAgentId={tab.initialAgentId}
+							initialCwd={tab.initialCwd}
 							restoreSessionId={tab.restoreSessionId}
 							freshPlacementKey={tab.freshPlacementKey}
 							isActive={tab.viewId === activeTabId}
@@ -1697,6 +1724,7 @@ export function createFloatingChat(
 	explicitViewId?: string,
 	restoreSessionId?: string,
 	freshPlacementKey?: string,
+	initialCwd?: string,
 ): FloatingViewContainer {
 	const container = new FloatingViewContainer(
 		plugin,
@@ -1709,6 +1737,7 @@ export function createFloatingChat(
 		initialAgentId,
 		restoreSessionId,
 		freshPlacementKey,
+		initialCwd,
 	);
 	return container;
 }
@@ -1725,6 +1754,7 @@ export function createFloatingTabbedShell(
 	explicitViewId?: string,
 	restoreSessionId?: string,
 	freshPlacementKey?: string,
+	initialCwd?: string,
 ): { shell: FloatingTabbedShell; tab: FloatingTabContainer } {
 	const shell = new FloatingTabbedShell(
 		plugin,
@@ -1739,6 +1769,7 @@ export function createFloatingTabbedShell(
 		explicitViewId,
 		restoreSessionId,
 		freshPlacementKey,
+		initialCwd,
 	);
 	return { shell, tab };
 }

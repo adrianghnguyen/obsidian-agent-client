@@ -2336,6 +2336,49 @@ If your plugin does not need CSS, delete this file.
 	color: var(--interactive-accent);
 }
 
+.agent-client-session-connecting-banner {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 0 4px 6px 4px;
+	padding: 5px 8px;
+	border-radius: 6px;
+	background-color: var(--background-modifier-hover);
+	font-size: var(--font-ui-small);
+	color: var(--text-muted);
+}
+
+.agent-client-session-connecting-icon {
+	flex-shrink: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 16px;
+	height: 16px;
+	color: var(--text-muted);
+}
+
+.agent-client-session-connecting-icon svg {
+	width: 14px;
+	height: 14px;
+	animation: agent-client-spin 1.2s linear infinite;
+}
+
+@keyframes agent-client-spin {
+	from {
+		transform: rotate(0deg);
+	}
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+.agent-client-session-connecting-text {
+	flex: 1;
+	min-width: 0;
+	line-height: 1.3;
+}
+
 .agent-client-queued-send-strip {
 	display: flex;
 	flex-direction: column;

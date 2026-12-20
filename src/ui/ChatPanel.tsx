@@ -140,6 +140,8 @@ export interface ChatPanelProps {
 	viewId: string;
 	workingDirectory?: string;
 	initialAgentId?: string;
+	/** Initial working directory for a newly opened view (e.g. per-message fork). */
+	initialCwd?: string;
 	/** Restore this history session after the harness is ready. */
 	initialRestoreSessionId?: string;
 	config?: {
@@ -329,6 +331,7 @@ export const ChatPanel = React.memo(function ChatPanel({
 	viewId,
 	workingDirectory,
 	initialAgentId,
+	initialCwd,
 	initialRestoreSessionId,
 	config,
 	embeddedConfig,
@@ -389,7 +392,7 @@ export const ChatPanel = React.memo(function ChatPanel({
 	// Agent working directory — defaults to vault path.
 	// Can be changed independently via "New chat in directory..." action.
 	const [agentCwd, setAgentCwd] = useState(
-		() => adoptedPlacement?.cwd ?? vaultPath,
+		() => adoptedPlacement?.cwd ?? initialCwd ?? vaultPath,
 	);
 
 	// ============================================================
@@ -866,11 +869,15 @@ export const ChatPanel = React.memo(function ChatPanel({
 						true,
 						undefined,
 						session.agentId,
+						{ initialCwd: agentCwd },
 					);
 					targetViewId = container?.viewId ?? null;
 				} else {
 					targetViewId = await plugin.openNewChatViewWithAgent(
 						session.agentId,
+						undefined,
+						undefined,
+						agentCwd,
 					);
 				}
 				if (!targetViewId) {
@@ -1394,26 +1401,33 @@ export const ChatPanel = React.memo(function ChatPanel({
 			if (forkSeeding) setForkSeeding(false);
 			return;
 		}
-		if (session.state === "initializing") return;
-		const connectSettled = isSessionReady || session.state === "error";
-		if (!connectSettled) return;
 
-		if (
-			payload.cwd &&
-			!isSameDirectory(payload.cwd, agentCwd) &&
-			!forkRestartedRef.current &&
-			isSessionReady
-		) {
-			forkRestartedRef.current = true;
-			setAgentCwd(payload.cwd);
-			void restartSessionRef.current(payload.agentId, payload.cwd);
-			return;
-		}
-
+		// Render the sliced transcript and arm fork context immediately rather
+		// than waiting for the new ACP process to finish booting.
 		if (!forkAppliedRef.current) {
 			setMessagesFromLocalRef.current(payload.messages);
 			setPendingForkContextRef.current(true);
 			forkAppliedRef.current = true;
+		}
+
+		const needsCwdRestart = Boolean(
+			payload.cwd &&
+				!isSameDirectory(payload.cwd, agentCwd) &&
+				!forkRestartedRef.current,
+		);
+		if (!needsCwdRestart && forkSeeding) {
+			setForkSeeding(false);
+		}
+
+		if (session.state === "initializing") return;
+		const connectSettled = isSessionReady || session.state === "error";
+		if (!connectSettled) return;
+
+		if (needsCwdRestart && isSessionReady) {
+			forkRestartedRef.current = true;
+			setAgentCwd(payload.cwd);
+			void restartSessionRef.current(payload.agentId, payload.cwd);
+			return;
 		}
 
 		if (
@@ -1445,7 +1459,7 @@ export const ChatPanel = React.memo(function ChatPanel({
 				});
 		}
 
-		setForkSeeding(false);
+		if (forkSeeding) setForkSeeding(false);
 	}, [
 		forkSeeding,
 		isSessionReady,
@@ -1914,9 +1928,11 @@ export const ChatPanel = React.memo(function ChatPanel({
 	useEffect(() => {
 		return plugin.registerPendingForkHandler(viewId, (payload) => {
 			pendingForkPayloadRef.current = payload;
-			forkAppliedRef.current = false;
+			forkAppliedRef.current = true;
 			forkSavedRef.current = false;
 			forkRestartedRef.current = false;
+			setMessagesFromLocalRef.current(payload.messages);
+			setPendingForkContextRef.current(true);
 			setForkSeeding(true);
 		});
 	}, [plugin, viewId]);
@@ -2278,6 +2294,8 @@ export const ChatPanel = React.memo(function ChatPanel({
 			isSending={isSending}
 			isSessionReady={isSessionReady}
 			isRestoringSession={sessionHistory.loading}
+			sessionState={session.state}
+			bootStartedAtMs={session.createdAt.getTime()}
 			hasActivePermission={agent.hasActivePermission}
 			agentLabel={activeAgentLabel}
 			availableCommands={availableCommands}

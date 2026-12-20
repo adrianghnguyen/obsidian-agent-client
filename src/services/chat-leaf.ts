@@ -173,6 +173,7 @@ export class ChatLeafHost {
 		agentId: string,
 		locationOverride?: "right-pane",
 		restoreSessionId?: string,
+		initialCwd?: string,
 	): Promise<string | null> {
 		const leaf =
 			locationOverride === "right-pane"
@@ -186,7 +187,7 @@ export class ChatLeafHost {
 		await leaf.setViewState({
 			type: VIEW_TYPE_CHAT,
 			active: true,
-			state: { initialAgentId: agentId, restoreSessionId },
+			state: { initialAgentId: agentId, restoreSessionId, initialCwd },
 		});
 
 		await this.plugin.app.workspace.revealLeaf(leaf);

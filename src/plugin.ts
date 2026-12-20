@@ -120,7 +120,10 @@ import type {
 import { DEFAULT_SETTINGS } from "./services/default-settings";
 import { checkPluginForUpdates } from "./services/plugin-update-checker";
 import { AgentBlockProcessor } from "./services/agent-block-processor";
-import { FloatingChatHost } from "./services/floating-chat-host";
+import {
+	FloatingChatHost,
+	type OpenFloatingChatExtra,
+} from "./services/floating-chat-host";
 import { ChatPlacementHost } from "./services/chat-placement-host";
 import type { PlacementOpenTarget } from "./services/chat-placement";
 import { ChatLeafHost } from "./services/chat-leaf";
@@ -585,11 +588,13 @@ export default class AgentClientPlugin extends Plugin {
 		agentId: string,
 		locationOverride?: "right-pane",
 		restoreSessionId?: string,
+		initialCwd?: string,
 	): Promise<string | null> {
 		return this.chatLeaf.openNewChatViewWithAgent(
 			agentId,
 			locationOverride,
 			restoreSessionId,
+			initialCwd,
 		);
 	}
 
@@ -641,13 +646,13 @@ export default class AgentClientPlugin extends Plugin {
 		initialExpanded = false,
 		initialPosition?: { x: number; y: number },
 		initialAgentId?: string,
-		restoreSessionId?: string,
+		extra?: string | OpenFloatingChatExtra,
 	): IChatViewContainer | null {
 		return this.floatingChatHost.openNewFloatingChat(
 			initialExpanded,
 			initialPosition,
 			initialAgentId,
-			restoreSessionId,
+			extra,
 		);
 	}
 

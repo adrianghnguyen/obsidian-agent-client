@@ -71,6 +71,7 @@ function ChatComponent({
 				// later setState re-renders this component, so the prop stays
 				// current without a subscription.
 				initialAgentId={view.getInitialAgentId() ?? undefined}
+				initialCwd={view.getInitialCwd() ?? undefined}
 				initialRestoreSessionId={view.getRestoreSessionId() ?? undefined}
 				freshPlacementKey={view.getFreshPlacementKey() ?? undefined}
 				viewHost={view}
@@ -87,6 +88,7 @@ function ChatComponent({
 /** State stored for view persistence */
 interface ChatViewState extends Record<string, unknown> {
 	initialAgentId?: string;
+	initialCwd?: string;
 	restoreSessionId?: string;
 	/** One-shot key for a move that does not reuse the live ACP client. */
 	placementKey?: string;
@@ -102,6 +104,7 @@ export class ChatView extends ItemView implements IChatViewContainer {
 	readonly viewType: ChatViewType = "sidebar";
 	/** Initial agent ID passed via state (for openNewChatViewWithAgent) */
 	private initialAgentId: string | null = null;
+	private initialCwd: string | null = null;
 	private restoreSessionId: string | null = null;
 	/**
 	 * Set when this leaf adopted a live floating chat (view id reused).
@@ -189,6 +192,7 @@ export class ChatView extends ItemView implements IChatViewContainer {
 		result: { history: boolean },
 	): Promise<void> {
 		this.initialAgentId = state.initialAgentId ?? null;
+		this.initialCwd = state.initialCwd ?? null;
 		this.restoreSessionId = state.restoreSessionId ?? null;
 		if (!this.adoptedViewId && state.placementKey) {
 			this.freshPlacementKey = state.placementKey;
@@ -203,6 +207,10 @@ export class ChatView extends ItemView implements IChatViewContainer {
 	 */
 	getInitialAgentId(): string | null {
 		return this.initialAgentId;
+	}
+
+	getInitialCwd(): string | null {
+		return this.initialCwd;
 	}
 
 	getRestoreSessionId(): string | null {

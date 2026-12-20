@@ -8,6 +8,7 @@ import type { NoteMetadata } from "../services/vault-service";
 import type {
 	SlashCommand,
 	SessionModeState,
+	SessionState,
 	SessionUsage,
 	SessionConfigOption,
 } from "../types/session";
@@ -19,6 +20,7 @@ import { SuggestionPopup } from "./SuggestionPopup";
 import { ErrorBanner } from "./ErrorBanner";
 import { AttachmentStrip } from "./shared/AttachmentStrip";
 import { QueuedSendStrip } from "./shared/QueuedSendStrip";
+import { SessionConnectingBanner } from "./shared/SessionConnectingBanner";
 import { InputToolbar } from "./InputToolbar";
 import { VoiceInputInline } from "./VoiceInputInline";
 import { useFloatingPresence } from "./FloatingPresenceContext";
@@ -205,6 +207,10 @@ export interface InputAreaProps {
 	isSessionReady: boolean;
 	/** Whether a session is being restored (load/resume/fork) */
 	isRestoringSession: boolean;
+	/** Session connection state (used for connecting banner above composer) */
+	sessionState?: SessionState;
+	/** Epoch ms when the current harness boot started (`session.createdAt`). */
+	bootStartedAtMs?: number;
 	/** Permission request is waiting — keep follow-ups queued */
 	hasActivePermission: boolean;
 	/** Display name of the active agent */
@@ -296,6 +302,8 @@ export function InputArea({
 	isSending,
 	isSessionReady,
 	isRestoringSession,
+	sessionState = "initializing",
+	bootStartedAtMs,
 	hasActivePermission,
 	agentLabel,
 	availableCommands,
@@ -1194,6 +1202,12 @@ export function InputArea({
 		}
 	}, [restoredMessage, onRestoredMessageConsumed, inputValue, onInputChange]);
 
+	const showConnectingBanner =
+		!isSessionReady &&
+		!isRestoringSession &&
+		sessionState !== "error" &&
+		(messages.length > 0 || queuedSends.length > 0);
+
 	// Placeholder text
 	const placeholder = isSessionReady
 		? `Message ${agentLabel} - @ to mention notes${availableCommands.length > 0 ? ", / for commands" : ""}`
@@ -1243,6 +1257,14 @@ export function InputArea({
 					onClose={slashCommands.close}
 				/>
 			)}
+
+			<SessionConnectingBanner
+				visible={showConnectingBanner}
+				agentId={agentId ?? ""}
+				agentLabel={agentLabel}
+				bootStartedAtMs={bootStartedAtMs ?? Date.now()}
+				queuedCount={queuedSends.length}
+			/>
 
 			<QueuedSendStrip
 				items={queuedSends}

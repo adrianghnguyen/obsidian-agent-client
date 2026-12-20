@@ -23,6 +23,8 @@ export type OpenFloatingChatExtra = {
 	adoptViewId?: string;
 	/** Stash key when the move starts a fresh client. */
 	freshPlacementKey?: string;
+	/** Starting working directory for the new session (e.g. forked from a custom cwd). */
+	initialCwd?: string;
 };
 
 function coalesceOpenFloatingExtra(
@@ -77,6 +79,7 @@ export class FloatingChatHost {
 					options.adoptViewId,
 					options.restoreSessionId,
 					options.freshPlacementKey,
+					options.initialCwd,
 				);
 				this.floatingTabbedShell = shell;
 				return tab;
@@ -88,6 +91,7 @@ export class FloatingChatHost {
 				options.adoptViewId,
 				options.restoreSessionId,
 				options.freshPlacementKey,
+				options.initialCwd,
 			);
 		}
 
@@ -102,6 +106,7 @@ export class FloatingChatHost {
 			options.adoptViewId,
 			options.restoreSessionId,
 			options.freshPlacementKey,
+			options.initialCwd,
 		);
 	}
 
