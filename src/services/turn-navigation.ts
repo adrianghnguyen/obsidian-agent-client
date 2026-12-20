@@ -5,6 +5,7 @@
 
 import type { ChatMessage } from "../types/chat";
 import type { DisplayListItem } from "./trace-turn";
+import { formatElapsedDuration } from "../utils/format-elapsed-duration";
 
 export interface TurnNavEntry {
 	/** 1-based user turn number in the conversation. */
@@ -127,4 +128,64 @@ export function findActiveTurnIndex(
 	}
 
 	return activeIndex;
+}
+
+/**
+ * Find the duration (ms) of the assistant turn immediately preceding the given
+ * user message id, or undefined if none is recorded.
+ */
+export function findPreviousTurnDurationMs(
+	messages: readonly ChatMessage[],
+	userMessageId: string,
+): number | undefined {
+	const userIdx = messages.findIndex((msg) => msg.id === userMessageId);
+	if (userIdx <= 0) return undefined;
+
+	for (let i = userIdx - 1; i >= 0; i--) {
+		const msg = messages[i];
+		if (msg.role === "user") break;
+		if (
+			msg.role === "assistant" &&
+			msg.turnDurationMs != null &&
+			Number.isFinite(msg.turnDurationMs) &&
+			msg.turnDurationMs >= 0
+		) {
+			return msg.turnDurationMs;
+		}
+	}
+
+	return undefined;
+}
+
+/**
+ * Format the hover-only label for a between-turns separator using the new
+ * turn's timestamp and optional previous turn duration (omitting turn numbers).
+ */
+export function formatTurnSeparatorLabel(
+	timestamp: Date | string | number | undefined,
+	previousTurnDurationMs?: number,
+): string {
+	const parts: string[] = [];
+
+	if (timestamp != null) {
+		const date = timestamp instanceof Date ? timestamp : new Date(timestamp);
+		if (!Number.isNaN(date.getTime())) {
+			parts.push(
+				date.toLocaleTimeString([], {
+					hour: "numeric",
+					minute: "2-digit",
+				}),
+			);
+		}
+	}
+
+	if (
+		previousTurnDurationMs != null &&
+		Number.isFinite(previousTurnDurationMs) &&
+		previousTurnDurationMs >= 0
+	) {
+		parts.push(formatElapsedDuration(previousTurnDurationMs));
+	}
+
+	return parts.join(" · ");
 }

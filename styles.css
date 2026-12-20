@@ -2687,12 +2687,56 @@ If your plugin does not need CSS, delete this file.
 	box-sizing: border-box;
 }
 
+/* Between-turn separator: quiet hairline at rest, timestamp · duration on hover */
+.agent-client-turn-separator {
+	position: relative;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	margin: 10px 8px 4px;
+	min-height: 14px;
+}
+
+.agent-client-turn-separator::before,
+.agent-client-turn-separator::after {
+	content: "";
+	flex: 1;
+	height: 1px;
+	background-color: var(--background-modifier-border);
+}
+
+.agent-client-turn-separator-label {
+	font-size: var(--font-ui-smaller);
+	line-height: 1;
+	font-variant-numeric: tabular-nums;
+	color: var(--text-faint);
+	opacity: 0;
+	max-width: 0;
+	padding: 0;
+	overflow: hidden;
+	transition:
+		opacity 0.15s ease,
+		padding 0.15s ease;
+	user-select: none;
+	white-space: nowrap;
+}
+
+.agent-client-turn-separator:hover .agent-client-turn-separator-label,
+.agent-client-virtual-item:hover
+	> .agent-client-turn-separator
+	.agent-client-turn-separator-label {
+	opacity: 1;
+	max-width: 240px;
+	padding: 0 8px;
+}
+
 .agent-client-message-renderer.agent-client-message-user {
 	width: auto;
 	margin-left: 8px;
 	margin-right: 8px;
 	background-color: var(--background-primary);
 	border: 1px solid var(--background-modifier-border);
+	border-left: 2px solid var(--interactive-accent);
 	border-radius: 8px;
 }
 

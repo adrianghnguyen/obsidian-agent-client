@@ -31,6 +31,8 @@ import {
 import {
 	buildTurnNavEntries,
 	findActiveTurnIndex,
+	findPreviousTurnDurationMs,
+	formatTurnSeparatorLabel,
 } from "../services/turn-navigation";
 
 // How long (ms) after a tab is re-shown we refuse to shrink measured item
@@ -230,6 +232,8 @@ export function MessageList({
 			),
 		[displayItems, getTurnItemStart, totalVirtualSize],
 	);
+
+	const firstUserKey = turnEntries[0]?.key ?? null;
 
 	const lastUserIndex = useMemo(
 		() => findLastUserDisplayIndex(displayItems),
@@ -682,6 +686,20 @@ export function MessageList({
 				>
 					{virtualItems.map((virtualItem) => {
 						const displayItem = displayItems[virtualItem.index];
+						const isNewTurn =
+							displayItem.type === "message" &&
+							displayItem.message.role === "user" &&
+							firstUserKey !== null &&
+							displayItem.key !== firstUserKey;
+						const turnSeparatorLabel = isNewTurn
+							? formatTurnSeparatorLabel(
+									displayItem.message.timestamp,
+									findPreviousTurnDurationMs(
+										messages,
+										displayItem.message.id,
+									),
+								)
+							: "";
 						return (
 							<div
 								key={displayItem.key}
@@ -697,6 +715,19 @@ export function MessageList({
 									transform: `translateY(${virtualItem.start}px)`,
 								}}
 							>
+								{isNewTurn && (
+									<div
+										className="agent-client-turn-separator"
+										role="separator"
+										aria-label="New turn"
+									>
+										{turnSeparatorLabel && (
+											<span className="agent-client-turn-separator-label">
+												{turnSeparatorLabel}
+											</span>
+										)}
+									</div>
+								)}
 								{displayItem.type === "turn" ? (
 									<TurnTraceRenderer
 										segment={displayItem.segment}

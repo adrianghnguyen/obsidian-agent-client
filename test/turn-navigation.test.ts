@@ -3,6 +3,8 @@ import {
 	buildTurnNavEntries,
 	extractUserPromptPreview,
 	findActiveTurnIndex,
+	findPreviousTurnDurationMs,
+	formatTurnSeparatorLabel,
 } from "../src/services/turn-navigation";
 import type { DisplayListItem } from "../src/services/trace-turn";
 import type { ChatMessage } from "../src/types/chat";
@@ -160,5 +162,52 @@ describe("findActiveTurnIndex", () => {
 		expect(findActiveTurnIndex(entries, 385, (idx) => offsets[idx])).toBe(1);
 		expect(findActiveTurnIndex(entries, 950, (idx) => offsets[idx])).toBe(2);
 		expect(findActiveTurnIndex([], 0, () => 0)).toBe(-1);
+	});
+});
+
+describe("findPreviousTurnDurationMs", () => {
+	it("returns the immediately preceding assistant turnDurationMs", () => {
+		const a1: ChatMessage = { ...assistantMsg("a1"), turnDurationMs: 4200 };
+		const msgs = [userMsg("u1", "First"), a1, userMsg("u2", "Second")];
+		expect(findPreviousTurnDurationMs(msgs, "u2")).toBe(4200);
+		expect(findPreviousTurnDurationMs(msgs, "u1")).toBeUndefined();
+	});
+
+	it("returns undefined when no assistant duration exists before the user message", () => {
+		const msgs = [
+			userMsg("u1", "First"),
+			assistantMsg("a1"),
+			userMsg("u2", "Second"),
+		];
+		expect(findPreviousTurnDurationMs(msgs, "u2")).toBeUndefined();
+	});
+
+	it("stops at an earlier user message instead of leaking older durations", () => {
+		const a1: ChatMessage = { ...assistantMsg("a1"), turnDurationMs: 9000 };
+		const msgs = [
+			userMsg("u1", "First"),
+			a1,
+			userMsg("u2", "Second"),
+			userMsg("u3", "Third"),
+		];
+		expect(findPreviousTurnDurationMs(msgs, "u3")).toBeUndefined();
+	});
+});
+
+describe("formatTurnSeparatorLabel", () => {
+	it("formats timestamp and duration joined with a middot", () => {
+		const ts = new Date("2026-12-20T12:14:00");
+		const expectedTime = ts.toLocaleTimeString([], {
+			hour: "numeric",
+			minute: "2-digit",
+		});
+		expect(formatTurnSeparatorLabel(ts, 70_000)).toBe(
+			`${expectedTime} · 1:10`,
+		);
+	});
+
+	it("omits missing parts cleanly", () => {
+		expect(formatTurnSeparatorLabel(undefined, 5000)).toBe("0:05");
+		expect(formatTurnSeparatorLabel(undefined, undefined)).toBe("");
 	});
 });
