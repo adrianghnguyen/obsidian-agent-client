@@ -1261,7 +1261,6 @@ export class AgentClientSettingTab extends PluginSettingTab {
 
 								const isEnabled = next !== "off";
 								if (isEnabled && !wasEnabled) {
-									this.plugin.openNewFloatingChat();
 									this.openSections.add(
 										"settings:floating-chat",
 									);

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { execSync } from "child_process";
+import { execFile, execSync } from "child_process";
 import { Platform } from "obsidian";
 import {
 	convertWindowsPathToWsl,
@@ -14,6 +14,8 @@ import {
 	expandWindowsEnvVars,
 	getEnvPathKey,
 	getEnhancedWindowsEnv,
+	getEnhancedWindowsEnvAsync,
+	getFullWindowsPathAsync,
 	clearWindowsPathCache,
 	isSameDirectory,
 } from "../src/utils/platform";
@@ -23,6 +25,7 @@ vi.mock("child_process", async (importOriginal) => {
 	return {
 		...actual,
 		execSync: vi.fn(actual.execSync),
+		execFile: vi.fn(actual.execFile),
 	};
 });
 
@@ -458,5 +461,124 @@ describe("getEnhancedWindowsEnv", () => {
 				process.env.SystemRoot = origSystemRoot;
 			}
 		}
+	});
+});
+
+describe("getEnhancedWindowsEnvAsync", () => {
+	beforeEach(() => {
+		clearWindowsPathCache();
+		vi.mocked(execSync).mockReset();
+		vi.mocked(execFile).mockReset();
+	});
+
+	it("queries HKLM and HKCU in parallel, expands REG_EXPAND_SZ, preserves Path casing, and populates shared cache", async () => {
+		Platform.isWin = true;
+		const origSystemRoot = process.env.SystemRoot;
+		process.env.SystemRoot = "C:\\WINDOWS";
+		try {
+			const hklmOut =
+				"HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment\r\n" +
+				"    Path    REG_EXPAND_SZ    %SystemRoot%\\system32;%SYSTEMROOT%\\System32\\WindowsPowerShell\\v1.0\\\r\n";
+			const hkcuOut =
+				"HKEY_CURRENT_USER\\Environment\r\n" +
+				"    Path    REG_EXPAND_SZ    C:\\Users\\me\\bin\r\n";
+
+			vi.mocked(execFile).mockImplementation(
+				(_file, args, _options, callback) => {
+					const cb = callback as (
+						error: Error | null,
+						stdout: string,
+						stderr: string,
+					) => void;
+					const key = Array.isArray(args) ? args[1] : "";
+					const out = key.startsWith("HKLM") ? hklmOut : hkcuOut;
+					queueMicrotask(() => cb(null, out, ""));
+					return {} as ReturnType<typeof execFile>;
+				},
+			);
+
+			const enhanced = await getEnhancedWindowsEnvAsync({
+				Path: "C:\\Custom\\bin;C:\\WINDOWS\\system32",
+			});
+
+			expect(execFile).toHaveBeenCalledTimes(2);
+			expect(Object.keys(enhanced)).toEqual(["Path"]);
+			expect(enhanced.PATH).toBeUndefined();
+			expect(enhanced.Path).toBe(
+				"C:\\Custom\\bin;C:\\WINDOWS\\system32;C:\\Users\\me\\bin;C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\",
+			);
+
+			// Subsequent async and sync calls hit the shared cache
+			const enhancedAgain = await getEnhancedWindowsEnvAsync({
+				Path: "C:\\Other\\bin",
+			});
+			const enhancedSync = getEnhancedWindowsEnv({
+				Path: "C:\\Other\\bin",
+			});
+			expect(execFile).toHaveBeenCalledTimes(2);
+			expect(execSync).not.toHaveBeenCalled();
+			expect(enhancedAgain.Path).toContain("C:\\Users\\me\\bin");
+			expect(enhancedSync.Path).toBe(enhancedAgain.Path);
+		} finally {
+			if (origSystemRoot === undefined) {
+				delete process.env.SystemRoot;
+			} else {
+				process.env.SystemRoot = origSystemRoot;
+			}
+		}
+	});
+
+	it("deduplicates concurrent getFullWindowsPathAsync calls and resets on clearWindowsPathCache", async () => {
+		Platform.isWin = true;
+		const resolvers: Array<() => void> = [];
+		vi.mocked(execFile).mockImplementation(
+			(_file, args, _options, callback) => {
+				const cb = callback as (
+					error: Error | null,
+					stdout: string,
+					stderr: string,
+				) => void;
+				const key = Array.isArray(args) ? args[1] : "";
+				const out = key.startsWith("HKLM")
+					? "HKEY_LOCAL_MACHINE\r\n    Path    REG_SZ    C:\\Windows\r\n"
+					: "HKEY_CURRENT_USER\r\n    Path    REG_SZ    C:\\Users\\me\\bin\r\n";
+				resolvers.push(() => cb(null, out, ""));
+				return {} as ReturnType<typeof execFile>;
+			},
+		);
+
+		const p1 = getFullWindowsPathAsync();
+		const p2 = getFullWindowsPathAsync();
+		expect(execFile).toHaveBeenCalledTimes(2);
+
+		for (const resolve of resolvers) resolve();
+		const [r1, r2] = await Promise.all([p1, p2]);
+		expect(r1).toBe("C:\\Users\\me\\bin;C:\\Windows");
+		expect(r2).toBe(r1);
+
+		clearWindowsPathCache();
+		const p3 = getFullWindowsPathAsync();
+		expect(execFile).toHaveBeenCalledTimes(4);
+		for (const resolve of resolvers.slice(2)) resolve();
+		expect(await p3).toBe("C:\\Users\\me\\bin;C:\\Windows");
+	});
+
+	it("returns baseEnv unchanged when registry query fails", async () => {
+		Platform.isWin = true;
+		vi.mocked(execFile).mockImplementation(
+			(_file, _args, _options, callback) => {
+				const cb = callback as (
+					error: Error | null,
+					stdout: string,
+					stderr: string,
+				) => void;
+				queueMicrotask(() => cb(new Error("reg failed"), "", ""));
+				return {} as ReturnType<typeof execFile>;
+			},
+		);
+
+		const base = { Path: "C:\\Custom\\bin" };
+		const enhanced = await getEnhancedWindowsEnvAsync(base);
+		expect(enhanced).toBe(base);
 	});
 });

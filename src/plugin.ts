@@ -612,9 +612,6 @@ export default class AgentClientPlugin extends Plugin {
 
 		if (this.isFloatingChatEnabled()) {
 			if (toOpen.length === 0) {
-				if (this.getFloatingChatInstances().length === 0) {
-					this.openNewFloatingChat();
-				}
 				return;
 			}
 			for (const saved of toOpen) {

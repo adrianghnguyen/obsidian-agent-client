@@ -1,4 +1,4 @@
-import { execSync } from "child_process";
+import { execFile, execSync } from "child_process";
 import { Platform } from "obsidian";
 
 /**
@@ -47,10 +47,52 @@ export function escapeShellArgBash(arg: string): string {
 	return `'${arg.replace(/'/g, "'\\''")}'`;
 }
 
+const WINDOWS_SYSTEM_PATH_KEY =
+	"HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment";
+const WINDOWS_USER_PATH_KEY = "HKCU\\Environment";
+
 /**
  * Cache for the full Windows PATH to avoid repeated registry queries.
  */
 let cachedFullPath: string | null = null;
+let pendingFullPathPromise: Promise<string | null> | null = null;
+let windowsPathCacheGeneration = 0;
+
+function combineWindowsRegistryPaths(
+	systemOutput: string,
+	userOutput: string,
+): string {
+	const systemPathValue = parseRegQueryOutput(systemOutput);
+	const userPathValue = parseRegQueryOutput(userOutput);
+
+	// Combine system and user PATH (user PATH typically comes first)
+	const paths: string[] = [];
+	if (userPathValue) {
+		paths.push(userPathValue);
+	}
+	if (systemPathValue) {
+		paths.push(systemPathValue);
+	}
+
+	return paths.join(";");
+}
+
+function queryWindowsPathRegistryAsync(key: string): Promise<string> {
+	return new Promise((resolve, reject) => {
+		execFile(
+			"reg",
+			["query", key, "/v", "Path"],
+			{ encoding: "utf8", windowsHide: true },
+			(error, stdout) => {
+				if (error) {
+					reject(error);
+					return;
+				}
+				resolve(stdout);
+			},
+		);
+	});
+}
 
 /**
  * Get the full Windows PATH environment variable from the registry.
@@ -73,35 +115,72 @@ export function getFullWindowsPath(): string | null {
 	try {
 		// Get system PATH from registry
 		const systemPath = execSync(
-			'reg query "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment" /v Path',
+			`reg query "${WINDOWS_SYSTEM_PATH_KEY}" /v Path`,
 			{ encoding: "utf8", windowsHide: true },
 		);
 
 		// Get user PATH from registry
-		const userPath = execSync('reg query "HKCU\\Environment" /v Path', {
-			encoding: "utf8",
-			windowsHide: true,
-		});
+		const userPath = execSync(
+			`reg query "${WINDOWS_USER_PATH_KEY}" /v Path`,
+			{
+				encoding: "utf8",
+				windowsHide: true,
+			},
+		);
 
-		// Parse the registry output to extract PATH values
-		const systemPathValue = parseRegQueryOutput(systemPath);
-		const userPathValue = parseRegQueryOutput(userPath);
-
-		// Combine system and user PATH (user PATH typically comes first)
-		const paths: string[] = [];
-		if (userPathValue) {
-			paths.push(userPathValue);
-		}
-		if (systemPathValue) {
-			paths.push(systemPathValue);
-		}
-
-		cachedFullPath = paths.join(";");
+		cachedFullPath = combineWindowsRegistryPaths(systemPath, userPath);
 		return cachedFullPath;
 	} catch {
 		// If registry query fails, return null
 		return null;
 	}
+}
+
+/**
+ * Asynchronously get the full Windows PATH environment variable from the registry.
+ * Runs HKLM and HKCU queries in parallel without blocking the renderer main thread.
+ * Deduplicates concurrent calls and populates the shared cache used by sync callers.
+ *
+ * @returns The full PATH string, or null if unable to retrieve
+ */
+export async function getFullWindowsPathAsync(): Promise<string | null> {
+	if (!Platform.isWin) {
+		return null;
+	}
+
+	if (cachedFullPath !== null) {
+		return cachedFullPath;
+	}
+
+	if (pendingFullPathPromise !== null) {
+		return pendingFullPathPromise;
+	}
+
+	const generation = windowsPathCacheGeneration;
+	const pending = (async () => {
+		try {
+			const [systemPath, userPath] = await Promise.all([
+				queryWindowsPathRegistryAsync(WINDOWS_SYSTEM_PATH_KEY),
+				queryWindowsPathRegistryAsync(WINDOWS_USER_PATH_KEY),
+			]);
+			const combined = combineWindowsRegistryPaths(systemPath, userPath);
+			// Guard against clearWindowsPathCache() called while in flight.
+			if (windowsPathCacheGeneration === generation) {
+				cachedFullPath = combined;
+			}
+			return combined;
+		} catch {
+			// If registry query fails, return null
+			return null;
+		} finally {
+			if (windowsPathCacheGeneration === generation) {
+				pendingFullPathPromise = null;
+			}
+		}
+	})();
+
+	pendingFullPathPromise = pending;
+	return pending;
 }
 
 /**
@@ -161,23 +240,10 @@ function parseRegQueryOutput(
 	return null;
 }
 
-/**
- * Get enhanced environment variables for Windows.
- *
- * This merges the current process.env with the full PATH from registry,
- * ensuring that executables like python, node, etc. can be found.
- *
- * @param baseEnv - The base environment variables to enhance
- * @returns Enhanced environment variables with full PATH
- */
-export function getEnhancedWindowsEnv(
+function mergeEnhancedWindowsEnv(
 	baseEnv: NodeJS.ProcessEnv,
+	fullPath: string | null,
 ): NodeJS.ProcessEnv {
-	if (!Platform.isWin) {
-		return baseEnv;
-	}
-
-	const fullPath = getFullWindowsPath();
 	if (!fullPath) {
 		return baseEnv;
 	}
@@ -206,10 +272,45 @@ export function getEnhancedWindowsEnv(
 }
 
 /**
+ * Get enhanced environment variables for Windows.
+ *
+ * This merges the current process.env with the full PATH from registry,
+ * ensuring that executables like python, node, etc. can be found.
+ *
+ * @param baseEnv - The base environment variables to enhance
+ * @returns Enhanced environment variables with full PATH
+ */
+export function getEnhancedWindowsEnv(
+	baseEnv: NodeJS.ProcessEnv,
+): NodeJS.ProcessEnv {
+	if (!Platform.isWin) {
+		return baseEnv;
+	}
+
+	return mergeEnhancedWindowsEnv(baseEnv, getFullWindowsPath());
+}
+
+/**
+ * Asynchronously get enhanced environment variables for Windows without
+ * blocking the renderer main thread on `reg query`.
+ */
+export async function getEnhancedWindowsEnvAsync(
+	baseEnv: NodeJS.ProcessEnv,
+): Promise<NodeJS.ProcessEnv> {
+	if (!Platform.isWin) {
+		return baseEnv;
+	}
+
+	return mergeEnhancedWindowsEnv(baseEnv, await getFullWindowsPathAsync());
+}
+
+/**
  * Clear the cached PATH (useful for testing or when PATH might have changed).
  */
 export function clearWindowsPathCache(): void {
+	windowsPathCacheGeneration += 1;
 	cachedFullPath = null;
+	pendingFullPathPromise = null;
 }
 
 /**

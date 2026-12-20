@@ -456,25 +456,75 @@ export const ChatPanel = React.memo(function ChatPanel({
 
 	const [localSlashCommands, setLocalSlashCommands] =
 		useState<SlashCommand[]>(EMPTY_COMMANDS);
+	const lastSlashScanRef = useRef<{ agentId: string; at: number } | null>(
+		null,
+	);
+	const slashScanInFlightRef = useRef(false);
 
-	const refreshLocalSlashCommands = useCallback(async () => {
-		try {
-			const cmds = await discoverLocalSlashCommands({
-				agentId: session.agentId,
-				vault: adaptVaultAdapter(plugin.app.vault.adapter),
-				host: createNodeHostFs(),
-			});
-			setLocalSlashCommands(cmds.length > 0 ? cmds : EMPTY_COMMANDS);
-		} catch (err) {
-			logger.log(
-				`[ChatPanel] Local slash command scan failed: ${String(err)}`,
-			);
-			setLocalSlashCommands(EMPTY_COMMANDS);
-		}
-	}, [plugin, session.agentId]);
+	const refreshLocalSlashCommands = useCallback(
+		async (force = false) => {
+			if (slashScanInFlightRef.current) {
+				return;
+			}
+			const now = Date.now();
+			const last = lastSlashScanRef.current;
+			if (
+				!force &&
+				last &&
+				last.agentId === session.agentId &&
+				now - last.at < 15_000
+			) {
+				return;
+			}
+			slashScanInFlightRef.current = true;
+			try {
+				const cmds = await discoverLocalSlashCommands({
+					agentId: session.agentId,
+					vault: adaptVaultAdapter(plugin.app.vault.adapter),
+					host: createNodeHostFs(),
+				});
+				lastSlashScanRef.current = {
+					agentId: session.agentId,
+					at: Date.now(),
+				};
+				setLocalSlashCommands(cmds.length > 0 ? cmds : EMPTY_COMMANDS);
+			} catch (err) {
+				logger.log(
+					`[ChatPanel] Local slash command scan failed: ${String(err)}`,
+				);
+				setLocalSlashCommands(EMPTY_COMMANDS);
+			} finally {
+				slashScanInFlightRef.current = false;
+			}
+		},
+		[plugin, session.agentId, logger],
+	);
 
 	useEffect(() => {
-		void refreshLocalSlashCommands();
+		const win = window as Window & {
+			requestIdleCallback?: (
+				cb: () => void,
+				opts?: { timeout: number },
+			) => number;
+			cancelIdleCallback?: (handle: number) => void;
+		};
+		if (typeof win.requestIdleCallback === "function") {
+			const handle = win.requestIdleCallback(
+				() => {
+					void refreshLocalSlashCommands();
+				},
+				{ timeout: 2000 },
+			);
+			return () => {
+				win.cancelIdleCallback?.(handle);
+			};
+		}
+		const timer = window.setTimeout(() => {
+			void refreshLocalSlashCommands();
+		}, 0);
+		return () => {
+			window.clearTimeout(timer);
+		};
 	}, [refreshLocalSlashCommands]);
 
 	const availableCommands = useMemo(() => {

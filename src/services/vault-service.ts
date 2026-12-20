@@ -156,6 +156,7 @@ export function resolveActiveNotePath(
 export class VaultService implements IVaultAccess, IWikilinkResolver {
 	private files: TFile[] = [];
 	private lastBuild = 0;
+	private rebuildTimer: ReturnType<typeof setTimeout> | null = null;
 	private logger: Logger;
 	private vaultEventRefs: ReturnType<typeof this.plugin.app.vault.on>[] = [];
 
@@ -192,21 +193,33 @@ export class VaultService implements IVaultAccess, IWikilinkResolver {
 		);
 	}
 
+	private scheduleRebuildIndex(delayMs = 250): void {
+		if (this.rebuildTimer !== null) {
+			clearTimeout(this.rebuildTimer);
+		}
+		this.rebuildTimer = setTimeout(() => {
+			this.rebuildTimer = null;
+			this.rebuildIndex();
+		}, delayMs);
+	}
+
 	private registerVaultEvents() {
 		this.vaultEventRefs.push(
 			this.plugin.app.vault.on("create", (file) => {
 				if (file instanceof TFile && file.extension === "md") {
-					this.rebuildIndex();
+					this.scheduleRebuildIndex();
 				}
 			}),
 		);
 		this.vaultEventRefs.push(
-			this.plugin.app.vault.on("delete", () => this.rebuildIndex()),
+			this.plugin.app.vault.on("delete", () =>
+				this.scheduleRebuildIndex(),
+			),
 		);
 		this.vaultEventRefs.push(
 			this.plugin.app.vault.on("rename", (file) => {
 				if (file instanceof TFile && file.extension === "md") {
-					this.rebuildIndex();
+					this.scheduleRebuildIndex();
 				}
 			}),
 		);
@@ -571,6 +584,10 @@ export class VaultService implements IVaultAccess, IWikilinkResolver {
 	 * Call this when the service is no longer needed.
 	 */
 	destroy(): void {
+		if (this.rebuildTimer !== null) {
+			clearTimeout(this.rebuildTimer);
+			this.rebuildTimer = null;
+		}
 		// Clean up vault event listeners (from file index)
 		for (const ref of this.vaultEventRefs) {
 			this.plugin.app.vault.offref(ref);

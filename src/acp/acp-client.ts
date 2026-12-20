@@ -30,7 +30,7 @@ import { getLogger, Logger } from "../utils/logger";
 import type AgentClientPlugin from "../plugin";
 import {
 	convertWindowsPathToWsl,
-	getEnhancedWindowsEnv,
+	getEnhancedWindowsEnvAsync,
 	getEnvPathKey,
 	prepareShellCommand,
 	buildWslEnv,
@@ -204,7 +204,7 @@ export class AcpClient {
 		// Electron apps launched from shortcuts don't inherit the full PATH,
 		// which causes executables like python, node, etc. to not be found.
 		if (Platform.isWin && !this.plugin.settings.windowsWslMode) {
-			baseEnv = getEnhancedWindowsEnv(baseEnv);
+			baseEnv = await getEnhancedWindowsEnvAsync(baseEnv);
 		}
 
 		// Add Node.js directory to PATH only when nodePath is an explicit absolute path.
