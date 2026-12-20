@@ -4,6 +4,15 @@ High-level overview of user-facing changes on this fork. Keep entries short — 
 
 ## [Unreleased]
 
+## 0.34.1-beta.6
+
+Make new conversation turns easier to spot in both docked and floating chat views.
+
+### Improved
+
+- **Between-turn separator** — Added a subtle hairline rule between consecutive user turns (omitted above Turn 1) with compact spacing, revealing the turn timestamp and previous turn duration on hover.
+- **User prompt accent rail** — Added a thin accent border along the left edge of user message cards so each new turn stands out while scrolling.
+
 ## 0.34.1-beta.5
 
 Make per-message conversation forks feel immediate and clarify when a new session is still booting.
