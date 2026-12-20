@@ -14,7 +14,7 @@ export interface MentionContext {
 	query: string; // Text after @ symbol
 }
 
-// Detect @-mention at current cursor position
+// Detect @-mention or standalone [[-mention at current cursor position
 export function detectMention(
 	text: string,
 	cursorPosition: number,
@@ -29,53 +29,59 @@ export function detectMention(
 	// Get text up to cursor position
 	const textUpToCursor = text.slice(0, cursorPosition);
 
-	// Find the last @ symbol
+	// Find the last @ symbol and the last standalone [[ trigger
 	const atIndex = textUpToCursor.lastIndexOf("@");
-	if (atIndex === -1) {
+	const bracketIndex = textUpToCursor.lastIndexOf("[[");
+
+	if (atIndex === -1 && bracketIndex === -1) {
 		return null;
 	}
 
-	// Get the token after @
-	const afterAt = textUpToCursor.slice(atIndex + 1);
+	// Standalone [[ wins when it appears after @ (and is not part of @[[)
+	const isStandaloneBracket =
+		bracketIndex !== -1 &&
+		bracketIndex > atIndex &&
+		!(atIndex !== -1 && bracketIndex === atIndex + 1);
 
-	// Trigger on @ and allow typing query directly
+	const triggerIndex = isStandaloneBracket ? bracketIndex : atIndex;
+	const prefixLength = isStandaloneBracket ? 2 : 1;
+	const afterTrigger = textUpToCursor.slice(triggerIndex + prefixLength);
+
 	let query = "";
 	let endPos = cursorPosition;
 
-	// If already in @[[...]] format, handle it (allow spaces inside brackets)
-	if (afterAt.startsWith("[[")) {
-		const closingBrackets = afterAt.indexOf("]]");
+	// If in [[...]] or @[[...]] format, allow spaces inside brackets until ]]
+	if (isStandaloneBracket || afterTrigger.startsWith("[[")) {
+		const contentOffset = isStandaloneBracket ? 0 : 2;
+		const closingBrackets = afterTrigger.indexOf("]]");
 		if (closingBrackets === -1) {
 			// Still typing inside brackets
-			query = afterAt.slice(2); // Remove opening [[
+			query = afterTrigger.slice(contentOffset);
 			endPos = cursorPosition;
 		} else {
 			// Found closing brackets - check if cursor is after them
-			const closingBracketsPos = atIndex + 1 + closingBrackets + 1; // +1 for second ]
+			const closingBracketsPos =
+				triggerIndex + prefixLength + closingBrackets + 1; // +1 for second ]
 			if (cursorPosition > closingBracketsPos) {
 				// Cursor is after ]], no longer a mention
 				return null;
 			}
 			// Complete bracket format
-			query = afterAt.slice(2, closingBrackets); // Between [[ and ]]
+			query = afterTrigger.slice(contentOffset, closingBrackets);
 			endPos = closingBracketsPos + 1; // Include closing ]]
 		}
 	} else {
-		// Simple @query format - use everything after @
-		// But end at whitespace (space, tab, newline)
-		if (
-			afterAt.includes(" ") ||
-			afterAt.includes("\t") ||
-			afterAt.includes("\n")
-		) {
+		// Plain @query format - allow spaces/tabs for multi-word note names,
+		// stopping only at a newline so an earlier line's @ doesn't hijack the next line
+		if (afterTrigger.includes("\n")) {
 			return null;
 		}
-		query = afterAt;
+		query = afterTrigger;
 		endPos = cursorPosition;
 	}
 
 	const mentionContext = {
-		start: atIndex,
+		start: triggerIndex,
 		end: endPos,
 		query: query,
 	};
