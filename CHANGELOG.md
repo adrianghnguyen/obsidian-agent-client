@@ -4,6 +4,15 @@ High-level overview of user-facing changes on this fork. Keep entries short — 
 
 ## [Unreleased]
 
+## 0.34.1-beta.7
+
+Trigger the note context picker with standalone `[[` and allow spaces in plain `@` mentions.
+
+### Improved
+
+- **Standalone `[[` note picker** — Typing `[[` without a leading `@` now opens the file context picker and allows spaces until `]]`. Selecting a note inserts `@[[Note Title]]` so context chips, `×` removal, sending, and message links behave identically across triggers.
+- **Spaces in plain `@` mentions** — Multi-word note names can now be searched directly after `@` without brackets (stopping at a newline, and closing automatically when no notes match).
+
 ## 0.34.1-beta.6
 
 Make new conversation turns easier to spot in both docked and floating chat views.
