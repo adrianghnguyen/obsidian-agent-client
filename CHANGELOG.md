@@ -4,6 +4,16 @@ High-level overview of user-facing changes on this fork. Keep entries short — 
 
 ## [Unreleased]
 
+## 0.34.1-beta.4
+
+Significantly faster Obsidian startup when floating chat is enabled with no pinned sessions, plus non-blocking Windows `PATH` lookups.
+
+### Improved
+
+- **Lazy floating chat creation** — When floating chat is enabled with no pinned sessions, Agent Client no longer creates a hidden floating window or spawns a background agent process on startup (or when enabling floating chat in Settings). Opening or toggling floating chat creates it on demand as before.
+- **Non-blocking Windows `PATH` lookup** — Registry `PATH` queries now run asynchronously in parallel instead of blocking Obsidian's UI thread when launching an agent.
+- **Lighter chat mount and Sync handling** — Local slash-command scanning is deferred until idle and throttled on repeated focus/click events, and vault file-index rebuilds are debounced during burst file changes.
+
 ## 0.34.1-beta.3
 
 Fix Windows `PATH` expansion when launching agents and improve overflowing input toolbar dropdowns.
