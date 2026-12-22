@@ -218,7 +218,11 @@ export function MessageList({
 
 	const getTurnItemStart = useCallback(
 		(displayIndex: number): number | undefined => {
-			return virtualizer.getOffsetForIndex(displayIndex, "start")?.[0];
+			// Read cached virtual measurements directly (populated by
+			// getTotalSize() above) instead of getOffsetForIndex(), which calls
+			// getMaxScrollOffset() and forces a synchronous
+			// scrollHeight/clientHeight layout read during render.
+			return virtualizer.measurementsCache[displayIndex]?.start;
 		},
 		[virtualizer],
 	);

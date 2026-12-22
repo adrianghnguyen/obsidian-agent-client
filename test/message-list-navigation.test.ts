@@ -4,6 +4,7 @@ import * as React from "react";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 
 const scrollToIndex = vi.fn();
+const getOffsetForIndex = vi.fn();
 
 vi.mock("../src/ui/MessageBubble", () => ({
 	MessageBubble: ({ message }: { message: ChatMessage }) =>
@@ -31,7 +32,16 @@ vi.mock("@tanstack/react-virtual", () => ({
 				size: 120,
 			})),
 		getTotalSize: () => opts.count * 120,
+		measurementsCache: Array.from({ length: opts.count }, (_, i) => ({
+			key: i,
+			index: i,
+			start: i * 120,
+			end: i * 120 + 120,
+			size: 120,
+			lane: 0,
+		})),
 		getOffsetForIndex: (index: number) => {
+			getOffsetForIndex(index);
 			if (index < 0 || index >= opts.count) return undefined;
 			return [index * 120, "start"] as const;
 		},
@@ -105,6 +115,7 @@ function renderMessages(
 
 beforeEach(() => {
 	scrollToIndex.mockClear();
+	getOffsetForIndex.mockClear();
 	vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => {
 		cb(0);
 		return 1;
@@ -403,5 +414,6 @@ describe("MessageList stream downwards & turn navigation", () => {
 		scrollToIndex.mockClear();
 		fireEvent.click(markers[0]);
 		expect(scrollToIndex).toHaveBeenCalledWith(0, { align: "start" });
+		expect(getOffsetForIndex).not.toHaveBeenCalled();
 	});
 });

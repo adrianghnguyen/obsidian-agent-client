@@ -1586,6 +1586,13 @@ function FloatingTabbedShellComponent({
 		setIsExpanded(false);
 	}, []);
 
+	// Stable so ChatPanel's title-update effect does not re-fire on every shell
+	// render (an inline arrow here loops with setTitleVersion).
+	const handleSessionTitleChanged = useCallback(
+		() => setTitleVersion((v) => v + 1),
+		[],
+	);
+
 	// titleVersion forces label refresh when session titles change
 	void titleVersion;
 
@@ -1691,9 +1698,7 @@ function FloatingTabbedShellComponent({
 							onRegisterCallbacks={(cbs) => {
 								getTabContainer(tab.viewId)?.setCallbacks(cbs);
 							}}
-							onSessionTitleChanged={() =>
-								setTitleVersion((v) => v + 1)
-							}
+							onSessionTitleChanged={handleSessionTitleChanged}
 							onRegisterShowMenu={registerTabShowMenu}
 							onOpenNewTab={onOpenNewTab}
 							onDockAllTabs={

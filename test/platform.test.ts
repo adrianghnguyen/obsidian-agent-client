@@ -490,7 +490,7 @@ describe("getEnhancedWindowsEnvAsync", () => {
 						stdout: string,
 						stderr: string,
 					) => void;
-					const key = Array.isArray(args) ? args[1] : "";
+					const key = args?.[1] ?? "";
 					const out = key.startsWith("HKLM") ? hklmOut : hkcuOut;
 					queueMicrotask(() => cb(null, out, ""));
 					return {} as ReturnType<typeof execFile>;
@@ -538,7 +538,7 @@ describe("getEnhancedWindowsEnvAsync", () => {
 					stdout: string,
 					stderr: string,
 				) => void;
-				const key = Array.isArray(args) ? args[1] : "";
+				const key = args?.[1] ?? "";
 				const out = key.startsWith("HKLM")
 					? "HKEY_LOCAL_MACHINE\r\n    Path    REG_SZ    C:\\Windows\r\n"
 					: "HKEY_CURRENT_USER\r\n    Path    REG_SZ    C:\\Users\\me\\bin\r\n";
