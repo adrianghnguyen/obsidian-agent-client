@@ -4,6 +4,15 @@ High-level overview of user-facing changes on this fork. Keep entries short — 
 
 ## [Unreleased]
 
+## 0.34.1-beta.8
+
+Fix high idle CPU and memory usage in floating tabbed chat views.
+
+### Fixed
+
+- **Floating tab title render loop** — Stopped floating chat tabs from re-rendering continuously when idle by stabilizing the session title callback and effect.
+- **Message list layout thrashing** — Read cached virtualizer offsets during render instead of triggering synchronous layout measurements on every pass.
+
 ## 0.34.1-beta.7
 
 Trigger the note context picker with standalone `[[` and allow spaces in plain `@` mentions.
