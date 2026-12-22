@@ -31,6 +31,14 @@ vi.mock("@tanstack/react-virtual", () => ({
 			opts.count > 0
 				? (opts.count - 1) * 100 + lastItemHeight
 				: 0,
+		measurementsCache: Array.from({ length: opts.count }, (_, i) => ({
+			key: i,
+			index: i,
+			start: i * 100,
+			end: i * 100 + (i === opts.count - 1 ? lastItemHeight : 100),
+			size: i === opts.count - 1 ? lastItemHeight : 100,
+			lane: 0,
+		})),
 		getOffsetForIndex: (index: number) => {
 			if (index < 0 || index >= opts.count) return undefined;
 			const start = index * 100;

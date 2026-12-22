@@ -1720,10 +1720,12 @@ export const ChatPanel = React.memo(function ChatPanel({
 			),
 		[session.sessionId, settings.savedSessions, messages],
 	);
+	const onSessionTitleChangedRef = useRef(onSessionTitleChanged);
+	onSessionTitleChangedRef.current = onSessionTitleChanged;
 	// Fires on initial mount + every sessionTitle change so the tab reflects the current title.
 	useEffect(() => {
-		onSessionTitleChanged?.();
-	}, [onSessionTitleChanged, sessionTitle]);
+		onSessionTitleChangedRef.current?.();
+	}, [sessionTitle]);
 
 	// ============================================================
 	// Effects - System Notification on Permission Request
