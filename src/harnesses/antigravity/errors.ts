@@ -8,10 +8,7 @@
 import type { ErrorInfo } from "../../types/errors";
 import type { ProcessError } from "../../types/errors";
 import { AcpErrorCode } from "../../types/errors";
-import {
-	ANTIGRAVITY_PRESET_ID,
-	getDefaultAntigravityBridgePath,
-} from "./paths";
+import { ANTIGRAVITY_PRESET_ID, getDefaultAntigravityCliPath } from "./paths";
 
 const DOCS_URL =
 	"https://rait-09.github.io/obsidian-agent-client/agent-setup/antigravity.html";
@@ -28,7 +25,7 @@ export function resolveAntigravityEndpoint(
 	const trimmed = configuredCommand?.trim();
 	return trimmed && trimmed.length > 0
 		? trimmed
-		: getDefaultAntigravityBridgePath();
+		: getDefaultAntigravityCliPath();
 }
 
 function withDocs(errorInfo: ErrorInfo): ErrorInfo {
@@ -57,34 +54,34 @@ export function mapAntigravityProcessError(
 				error.type === "command_not_found"
 			) {
 				return withDocs({
-					title: "Antigravity ACP bridge not found",
-					message: `${endpointMsg} — the bridge binary could not be executed.`,
+					title: "Antigravity CLI not found",
+					message: `${endpointMsg} — the agy binary could not be executed.`,
 					suggestion:
-						"Install the ACP bridge (agy_acp_server.par or agy_acp_server.exe on Windows), click Auto-detect in Settings, then start a new chat.",
+						"Install the Antigravity CLI (`agy`) or run `agy update`, click Auto-detect in Settings, then start a new chat.",
 				});
 			}
 			return withDocs({
-				title: "Antigravity bridge failed to start",
+				title: "Antigravity CLI failed to start",
 				message: `${endpointMsg} — ${error.message}`,
 				suggestion:
-					"Confirm the .par file is executable and not quarantined (macOS: xattr -d com.apple.quarantine). Run the health check in Settings.",
+					"Confirm the agy binary is executable and not quarantined (macOS: xattr -d com.apple.quarantine). Run the health check in Settings.",
 			});
 
 		case "process_timeout":
 			return withDocs({
 				title: "Antigravity connection timed out",
-				message: `${endpointMsg} — the bridge did not respond in time (first launch can take minutes).`,
+				message: `${endpointMsg} — agy acp did not respond in time (first launch can take minutes).`,
 				suggestion:
-					"Wait and retry, or run the bridge once in Terminal to finish setup. Check Settings → Antigravity health.",
+					"Wait and retry, or run `agy acp --help` in Terminal to verify your CLI version. Check Settings → Antigravity health.",
 			});
 
 		case "agent_exited":
 		case "process_crashed":
 			return withDocs({
 				title: "Antigravity ACP server exited",
-				message: `${endpointMsg} — the bridge process exited (code ${error.exitCode ?? "n/a"}).`,
+				message: `${endpointMsg} — the agy acp process exited (code ${error.exitCode ?? "n/a"}).`,
 				suggestion:
-					"Run agy_acp_server.par in Terminal to see stderr, fix auth or install issues, then restart the chat.",
+					"Run `agy acp --process-per-session` in Terminal to see stderr, fix auth or update `agy`, then restart the chat.",
 			});
 
 		default:
@@ -118,7 +115,7 @@ export function mapAntigravityAcpError(
 			title: "Antigravity authentication failed",
 			message: `${endpointMsg} — ${message}`,
 			suggestion:
-				"Confirm ~/.gemini/antigravity-acp/settings.json exists (Google login), or set GEMINI_API_KEY for API-key mode. Running `agy` alone fills the CLI store, not ACP.",
+				"Run `agy acp --login` in Terminal (Google login), or set GEMINI_API_KEY for API-key mode.",
 		});
 	}
 
@@ -132,7 +129,7 @@ export function mapAntigravityAcpError(
 			title: "Antigravity ACP endpoint unreachable",
 			message: `${endpointMsg} — ${message}`,
 			suggestion:
-				"Verify agy_acp_server.par exists, run Settings health check, and confirm the Path matches Auto-detect.",
+				"Verify `agy` is installed and up to date (`agy update`), run Settings health check, and confirm the Path matches Auto-detect.",
 		});
 	}
 
@@ -141,7 +138,7 @@ export function mapAntigravityAcpError(
 			title: "Antigravity connection timed out",
 			message: `${endpointMsg} — ${message}`,
 			suggestion:
-				"First Antigravity ACP init can take a long time. Retry or warm up the bridge in Terminal.",
+				"First Antigravity ACP init can take a long time. Retry or run `agy acp --help` in Terminal.",
 		});
 	}
 
@@ -165,7 +162,7 @@ export function mapAntigravityMessageError(
 		return withDocs({
 			title: "Antigravity path not configured",
 			message: endpointMsg,
-			suggestion: "Set the bridge path in Settings or click Auto-detect.",
+			suggestion: "Set the agy CLI path in Settings or click Auto-detect.",
 		});
 	}
 
@@ -182,27 +179,15 @@ export function mapAntigravityMessageError(
 	}
 
 	if (
-		lower.includes("localharness") ||
-		lower.includes("antigravity_harness_path")
-	) {
-		return withDocs({
-			title: "Antigravity local harness not found",
-			message: `${endpointMsg} — ${message}`,
-			suggestion:
-				"Install localharness_external next to agy_acp_server.par, or set ANTIGRAVITY_HARNESS_PATH. Then re-run the health check.",
-		});
-	}
-
-	if (
 		lower.includes("enoent") ||
 		lower.includes("not found") ||
 		lower.includes("spawn")
 	) {
 		return withDocs({
-			title: "Antigravity ACP bridge not found",
+			title: "Antigravity CLI not found",
 			message: `${endpointMsg} — ${message}`,
 			suggestion:
-				"Install the bridge and run Auto-detect. The agy CLI has no acp subcommand.",
+				"Install or update the Antigravity CLI (`agy update`) and click Auto-detect in Settings.",
 		});
 	}
 

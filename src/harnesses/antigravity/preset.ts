@@ -1,21 +1,21 @@
 import type { PresetAgentDefinition } from "../shared/preset-types";
-import { ANTIGRAVITY_BRIDGE_PAR } from "./paths";
+import { ANTIGRAVITY_CLI_ACP_ARGS, ANTIGRAVITY_CLI_NAME } from "./paths";
 
 export const antigravityPreset: PresetAgentDefinition = {
 	presetId: "antigravity",
 	defaultDisplayName: "Antigravity",
-	defaultCommand: ANTIGRAVITY_BRIDGE_PAR,
-	defaultArgs: [],
+	defaultCommand: ANTIGRAVITY_CLI_NAME,
+	defaultArgs: [...ANTIGRAVITY_CLI_ACP_ARGS],
 	absorbsCustomAgentId: "antigravity",
 	installHint: {
 		default:
-			"Install from the ACP Registry (e.g. Zed → Agents → Antigravity) or place agy_acp_server.par in ~/Library/agy-acp-server/ on macOS",
+			"curl -fsSL https://antigravity.google/cli/install.sh | bash (or run agy update if already installed)",
 		nativeWindows:
-			"Install from the ACP Registry or place agy_acp_server.exe in %LOCALAPPDATA%\\agy-acp-server\\",
+			"Install Antigravity CLI (agy.exe) or run agy update if already installed",
 	},
 	settingsCopy: {
 		pathDesc:
-			"Path to the Antigravity ACP bridge on this computer (not synced). Leave as agy_acp_server.par to auto-detect when you connect. Auto-detect saves this device only.",
+			"Path to the Antigravity CLI (agy) on this computer (not synced). Leave as agy to auto-detect when you connect. Auto-detect saves this device only.",
 	},
 	docsPage: "antigravity",
 };

@@ -1,6 +1,12 @@
 import { describe, it, expect } from "vitest";
-import { resolveHarnessSpawnCommand } from "../src/services/harness-spawn-command";
-import { ANTIGRAVITY_BRIDGE_PAR } from "../src/harnesses/antigravity/paths";
+import {
+	resolveHarnessSpawnArgs,
+	resolveHarnessSpawnCommand,
+} from "../src/services/harness-spawn-command";
+import {
+	ANTIGRAVITY_CLI_ACP_ARGS,
+	ANTIGRAVITY_CLI_NAME,
+} from "../src/harnesses/antigravity/paths";
 
 describe("resolveHarnessSpawnCommand", () => {
 	it("keeps Cursor's portable name for login-shell PATH on this device", async () => {
@@ -25,10 +31,10 @@ describe("resolveHarnessSpawnCommand", () => {
 		).toBe("agent");
 	});
 
-	it("treats Antigravity filename as probe-this-machine, not a relative cwd file", async () => {
+	it("treats Antigravity CLI name as probe-this-machine", async () => {
 		const resolved = await resolveHarnessSpawnCommand(
 			"antigravity",
-			ANTIGRAVITY_BRIDGE_PAR,
+			ANTIGRAVITY_CLI_NAME,
 		);
 		expect(resolved).toBeTruthy();
 		expect(resolved).not.toBe("");
@@ -38,5 +44,33 @@ describe("resolveHarnessSpawnCommand", () => {
 		expect(
 			await resolveHarnessSpawnCommand("claude-code-acp", "claude-agent-acp"),
 		).toBe("claude-agent-acp");
+	});
+});
+
+describe("resolveHarnessSpawnArgs", () => {
+	it("supplies ACP Registry args for unified agy/antigravity CLI when args are empty", () => {
+		expect(
+			resolveHarnessSpawnArgs("antigravity", "/Users/me/.local/bin/agy", []),
+		).toEqual([...ANTIGRAVITY_CLI_ACP_ARGS]);
+		expect(resolveHarnessSpawnArgs("antigravity", "agy", [])).toEqual([
+			"acp",
+			"--process-per-session",
+		]);
+		expect(
+			resolveHarnessSpawnArgs("antigravity", "/opt/antigravity/antigravity", []),
+		).toEqual(["acp", "--process-per-session"]);
+	});
+
+	it("respects explicit user args for agy", () => {
+		expect(
+			resolveHarnessSpawnArgs("antigravity", "/Users/me/.local/bin/agy", [
+				"acp",
+				"--sandbox",
+			]),
+		).toEqual(["acp", "--sandbox"]);
+	});
+
+	it("leaves other agents unchanged", () => {
+		expect(resolveHarnessSpawnArgs("cursor", "agent", [])).toEqual([]);
 	});
 });

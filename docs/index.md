@@ -51,7 +51,7 @@ Agent Client is an Obsidian plugin that brings AI coding agents directly into yo
 | **[Claude Code](https://github.com/anthropics/claude-code)** | Anthropic | via [ACP adapter](https://github.com/agentclientprotocol/claude-agent-acp) |
 | **[Codex](https://github.com/openai/codex)** | OpenAI | via [ACP adapter](https://github.com/agentclientprotocol/codex-acp) |
 | **[Cursor](https://cursor.com/docs/cli/overview)** | Cursor | with built-in ACP support (`agent acp`) |
-| **[Antigravity](https://antigravity.google/)** | Google | via ACP bridge (`agy_acp_server.par`) |
+| **[Antigravity](https://antigravity.google/)** | Google | `agy acp --process-per-session` |
 | **Custom** | Various | [Any ACP-compatible agent](https://agentclientprotocol.com/overview/agents) (e.g., OpenCode, Gemini CLI, Qwen Code) |
 
 ### Key Features

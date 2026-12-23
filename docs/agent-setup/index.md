@@ -9,7 +9,7 @@ Agent Client supports multiple AI agents through the [Agent Client Protocol (ACP
 | [Claude Code](./claude-code) | Anthropic | `@agentclientprotocol/claude-agent-acp` |
 | [Codex](./codex) | OpenAI | `@agentclientprotocol/codex-acp` |
 | [Cursor](./cursor) | Cursor | `agent acp` (Cursor CLI) |
-| [Antigravity](./antigravity) | Google | ACP bridge (`agy_acp_server.par`) |
+| [Antigravity](./antigravity) | Google | `agy acp --process-per-session` |
 | [Custom Agents](./custom-agents) | Various | Any ACP-compatible agent |
 
 Gemini CLI, Mistral Vibe, OpenCode, Kiro, and Hermes Agent are no longer built-in presets on this fork. Configure them as [custom agents](./custom-agents) if you still use those CLIs.

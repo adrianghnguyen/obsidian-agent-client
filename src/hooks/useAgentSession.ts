@@ -40,7 +40,10 @@ import {
 	buildHarnessSessionOpenEnv,
 	createInitialSession,
 } from "../services/session-helpers";
-import { resolveHarnessSpawnCommand } from "../services/harness-spawn-command";
+import {
+	resolveHarnessSpawnArgs,
+	resolveHarnessSpawnCommand,
+} from "../services/harness-spawn-command";
 import {
 	applyLegacyValue,
 	tryRestoreConfigOption,
@@ -255,8 +258,17 @@ export function useAgentSession(
 					agentId,
 					agentSettings.command,
 				);
+				const resolvedArgs = resolveHarnessSpawnArgs(
+					agentId,
+					resolvedCommand,
+					agentSettings.args,
+				);
 				const agentConfig = buildAgentConfigWithApiKey(
-					{ ...agentSettings, command: resolvedCommand },
+					{
+						...agentSettings,
+						command: resolvedCommand,
+						args: resolvedArgs,
+					},
 					agentId,
 					effectiveCwd,
 				);
