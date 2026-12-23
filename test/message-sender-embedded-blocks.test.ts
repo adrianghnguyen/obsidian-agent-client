@@ -1,5 +1,8 @@
 import { describe, it, expect } from "vitest";
-import { preparePrompt } from "../src/services/message-sender";
+import {
+	formatPromptInjectionInstructions,
+	preparePrompt,
+} from "../src/services/message-sender";
 import type { IVaultAccess } from "../src/services/vault-service";
 import type { IMentionService } from "../src/utils/mention-parser";
 
@@ -73,5 +76,27 @@ describe("preparePrompt embedded context block separators", () => {
 		expect(textBlocks).toHaveLength(2);
 		expect(textBlocks[0].text.endsWith("\n\n")).toBe(true);
 		expect(textBlocks[1].text).toBe("/compact");
+	});
+});
+
+describe("formatPromptInjectionInstructions", () => {
+	it("returns enabled instructions in canonical order and ignores disabled flags", () => {
+		expect(formatPromptInjectionInstructions(undefined)).toEqual([]);
+		expect(
+			formatPromptInjectionInstructions({
+				wikiLinks: false,
+				tables: false,
+				latex: false,
+			}),
+		).toEqual([]);
+		const all = formatPromptInjectionInstructions({
+			wikiLinks: true,
+			tables: true,
+			latex: true,
+		});
+		expect(all).toHaveLength(3);
+		expect(all[0]).toContain("[[Note Name]]");
+		expect(all[1]).toContain("Markdown tables");
+		expect(all[2]).toContain("Obsidian Flavored Markdown");
 	});
 });

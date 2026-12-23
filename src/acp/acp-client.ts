@@ -47,6 +47,7 @@ import {
 	isUserAbortedError,
 } from "../utils/error-utils";
 import { classifyUnexpectedExit } from "../utils/process-exit";
+import { formatPromptInjectionInstructions } from "../services/message-sender";
 
 /**
  * Runtime configuration for launching an AI agent process.
@@ -97,6 +98,8 @@ export class AcpClient {
 	private isInitializedFlag = false;
 	private currentAgentId: string | null = null;
 	private currentSessionId: string | null = null;
+	private supportsAntigravitySystemPromptAppend = false;
+	private appliedSystemPromptAppend = false;
 
 	// Callbacks (none — all events flow through onSessionUpdate via AcpHandler)
 
@@ -588,14 +591,21 @@ export class AcpClient {
 
 			this.isInitializedFlag = true;
 			this.currentAgentId = config.id;
+			const converted = AcpTypeConverter.toInitializeResult(initResult);
+			this.supportsAntigravitySystemPromptAppend =
+				converted.agentCapabilities?.antigravitySystemPromptAppend ===
+				true;
+			this.appliedSystemPromptAppend = false;
 
-			return AcpTypeConverter.toInitializeResult(initResult);
+			return converted;
 		} catch (error) {
 			this.logger.error("[AcpClient] Initialization Error:", error);
 
 			// Reset flags on failure
 			this.isInitializedFlag = false;
 			this.currentAgentId = null;
+			this.supportsAntigravitySystemPromptAppend = false;
+			this.appliedSystemPromptAppend = false;
 
 			throw error;
 		}
@@ -631,10 +641,27 @@ export class AcpClient {
 	}
 
 	/**
+	 * Whether the active session received `promptInjection` instructions via
+	 * `_meta.antigravity.systemPrompt.append` on `session/new`.
+	 */
+	hasAppliedSystemPromptAppend(): boolean {
+		return this.appliedSystemPromptAppend;
+	}
+
+	/**
 	 * Create a new chat session with the agent.
 	 */
 	async newSession(workingDirectory: string): Promise<SessionResult> {
 		const connection = this.requireConnection();
+		this.appliedSystemPromptAppend = false;
+
+		const promptInjection = this.plugin.settings?.promptInjection;
+		const appendInstructions =
+			this.supportsAntigravitySystemPromptAppend &&
+			promptInjection?.enabled
+				? formatPromptInjectionInstructions(promptInjection)
+				: [];
+		const appendText = appendInstructions.join("\n\n");
 
 		try {
 			this.logger.log("[AcpClient] Creating new session...");
@@ -642,8 +669,25 @@ export class AcpClient {
 			const response = await connection.agent.request("session/new", {
 				cwd: this.toSessionCwd(workingDirectory),
 				mcpServers: [],
+				...(appendText
+					? {
+							_meta: {
+								antigravity: {
+									systemPrompt: {
+										append: appendText,
+									},
+								},
+							},
+						}
+					: {}),
 			});
 
+			this.appliedSystemPromptAppend = Boolean(appendText);
+			if (appendText) {
+				this.logger.log(
+					`[AcpClient] Appended ${appendInstructions.length} prompt injection instructions via _meta.antigravity.systemPrompt.append`,
+				);
+			}
 			this.logger.log(
 				`[AcpClient] Created session: ${response.sessionId}`,
 			);
@@ -654,6 +698,7 @@ export class AcpClient {
 			this.currentSessionId = result.sessionId;
 			return result;
 		} catch (error) {
+			this.appliedSystemPromptAppend = false;
 			this.logger.error("[AcpClient] New Session Error:", error);
 			throw error;
 		}
@@ -847,6 +892,8 @@ export class AcpClient {
 		this.isInitializedFlag = false;
 		this.currentAgentId = null;
 		this.currentSessionId = null;
+		this.supportsAntigravitySystemPromptAppend = false;
+		this.appliedSystemPromptAppend = false;
 
 		this.logger.log("[AcpClient] Disconnected");
 		return Promise.resolve();
@@ -1129,6 +1176,7 @@ export class AcpClient {
 
 		// Set sessionId before await so replay updates pass the sessionId filter
 		this.currentSessionId = sessionId;
+		this.appliedSystemPromptAppend = false;
 
 		try {
 			this.logger.log(`[AcpClient] Loading session: ${sessionId}...`);
@@ -1169,6 +1217,7 @@ export class AcpClient {
 
 		// Set sessionId before await so any updates pass the sessionId filter
 		this.currentSessionId = sessionId;
+		this.appliedSystemPromptAppend = false;
 
 		try {
 			this.logger.log(`[AcpClient] Resuming session: ${sessionId}...`);
@@ -1203,6 +1252,7 @@ export class AcpClient {
 	 */
 	async forkSession(sessionId: string, cwd: string): Promise<SessionResult> {
 		const connection = this.requireConnection();
+		this.appliedSystemPromptAppend = false;
 
 		try {
 			this.logger.log(`[AcpClient] Forking session: ${sessionId}...`);

@@ -48,6 +48,15 @@ import { formatLinkedNotesBlock } from "../utils/wikilink-formatter";
 // ============================================================================
 
 /**
+ * Prompt injection toggle settings for Obsidian-flavored Markdown instructions.
+ */
+export interface PromptInjectionSettings {
+	latex?: boolean;
+	wikiLinks?: boolean;
+	tables?: boolean;
+}
+
+/**
  * Input for preparing a prompt
  */
 export interface PreparePromptInput {
@@ -85,11 +94,7 @@ export interface PreparePromptInput {
 	isFirstMessage?: boolean;
 
 	/** Prompt injection settings (undefined = disabled) */
-	promptInjection?: {
-		latex?: boolean;
-		wikiLinks?: boolean;
-		tables?: boolean;
-	};
+	promptInjection?: PromptInjectionSettings;
 
 	/** Whether to enrich note content with wikilink metadata (default: false) */
 	expandWikilinkContext?: boolean;
@@ -307,29 +312,40 @@ function withTrailingSeparator(block: PromptContent): PromptContent {
 }
 
 /**
+ * Build Obsidian-flavored Markdown instruction strings from prompt injection
+ * settings. Shared between per-prompt injection (first message fallback) and
+ * session-level system prompt append (`_meta.antigravity.systemPrompt.append`).
+ */
+export function formatPromptInjectionInstructions(
+	promptInjection?: PromptInjectionSettings,
+): string[] {
+	if (!promptInjection) return [];
+
+	const instructions: string[] = [];
+
+	if (promptInjection.wikiLinks) {
+		instructions.push(WIKI_LINK_INSTRUCTION);
+	}
+
+	if (promptInjection.tables) {
+		instructions.push(TABLE_INSTRUCTION);
+	}
+
+	if (promptInjection.latex) {
+		instructions.push(LATEX_MATH_INSTRUCTION);
+	}
+
+	return instructions;
+}
+
+/**
  * Build system prompt instruction strings for Obsidian-flavored Markdown.
  * Returns an array of instruction strings to inject.
  * Empty array if not first message or no instructions enabled.
  */
 function buildSystemInstructions(input: PreparePromptInput): string[] {
 	if (!input.isFirstMessage) return [];
-	if (!input.promptInjection) return [];
-
-	const instructions: string[] = [];
-
-	if (input.promptInjection.wikiLinks) {
-		instructions.push(WIKI_LINK_INSTRUCTION);
-	}
-
-	if (input.promptInjection.tables) {
-		instructions.push(TABLE_INSTRUCTION);
-	}
-
-	if (input.promptInjection.latex) {
-		instructions.push(LATEX_MATH_INSTRUCTION);
-	}
-
-	return instructions;
+	return formatPromptInjectionInstructions(input.promptInjection);
 }
 
 function buildAgentMessageText(

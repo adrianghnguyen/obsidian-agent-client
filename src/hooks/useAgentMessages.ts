@@ -435,13 +435,16 @@ export function useAgentMessages(
 					maxSelectionLength:
 						settings.displaySettings.maxSelectionLength,
 					isFirstMessage: options.isFirstMessage,
-					promptInjection: settings.promptInjection.enabled
-						? {
-								latex: settings.promptInjection.latex,
-								wikiLinks: settings.promptInjection.wikiLinks,
-								tables: settings.promptInjection.tables,
-							}
-						: undefined,
+					promptInjection:
+						settings.promptInjection.enabled &&
+						!agentClient.hasAppliedSystemPromptAppend()
+							? {
+									latex: settings.promptInjection.latex,
+									wikiLinks:
+										settings.promptInjection.wikiLinks,
+									tables: settings.promptInjection.tables,
+								}
+							: undefined,
 					expandWikilinkContext: settings.expandWikilinkContext,
 					wikilinkResolver: vaultAccess,
 				},
