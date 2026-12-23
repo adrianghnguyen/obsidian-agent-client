@@ -4,6 +4,10 @@ High-level overview of user-facing changes on this fork. Keep entries short — 
 
 ## [Unreleased]
 
+## 0.34.1
+
+Promote the `0.34.1-beta.1`–`0.34.1-beta.14` series to stable, including unified `agy acp` support, pinned default model & effort per harness, Antigravity `useG1Credits` toggle, native plans and interactive questions, live `user_message_chunk` echo filtering, blank-line separation for embedded context blocks, and Antigravity `systemPrompt.append` support.
+
 ## 0.34.1-beta.14
 
 Send Obsidian formatting instructions (`promptInjection`) via `_meta.antigravity.systemPrompt.append` on `session/new` when supported.
