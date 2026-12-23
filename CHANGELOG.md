@@ -4,6 +4,14 @@ High-level overview of user-facing changes on this fork. Keep entries short — 
 
 ## [Unreleased]
 
+## 0.34.1-beta.14
+
+Send Obsidian formatting instructions (`promptInjection`) via `_meta.antigravity.systemPrompt.append` on `session/new` when supported.
+
+### Changed
+
+- **Antigravity system prompt append** — When an agent advertises `agentCapabilities._meta.antigravity.systemPrompt.append: true` (e.g. `agy acp`), enabled `promptInjection` instructions are appended at session creation instead of injected into the first user prompt turn. This enforces them as real system-prompt instructions, keeps `session/load` history replay clean even without local messages, and leaves slash commands untouched. Other agents and resumed/loaded sessions fall back to per-prompt injection unchanged.
+
 ## 0.34.1-beta.13
 
 Fix injected prompt instructions and context leaking into live user chat bubbles when using `agy acp`.
