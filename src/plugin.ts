@@ -950,6 +950,10 @@ export default class AgentClientPlugin extends Plugin {
 					latex: bool(rp.latex, D.promptInjection.latex),
 					wikiLinks: bool(rp.wikiLinks, D.promptInjection.wikiLinks),
 					tables: bool(rp.tables, D.promptInjection.tables),
+					interactiveQuestions: bool(
+						rp.interactiveQuestions,
+						D.promptInjection.interactiveQuestions,
+					),
 				};
 			})(),
 			debugMode: bool(raw.debugMode, D.debugMode),

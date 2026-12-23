@@ -104,6 +104,8 @@ export interface AgentClientPluginSettings {
 		wikiLinks: boolean;
 		/** Instruct agents to leave a blank line before Markdown tables */
 		tables: boolean;
+		/** Instruct agents to use interactive question/elicitation tools for choices */
+		interactiveQuestions: boolean;
 	};
 	debugMode: boolean;
 	/** Hide disabled agents in Settings → Agents (turn off to re-enable them). */

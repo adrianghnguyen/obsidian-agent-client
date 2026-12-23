@@ -87,16 +87,19 @@ describe("formatPromptInjectionInstructions", () => {
 				wikiLinks: false,
 				tables: false,
 				latex: false,
+				interactiveQuestions: false,
 			}),
 		).toEqual([]);
 		const all = formatPromptInjectionInstructions({
 			wikiLinks: true,
 			tables: true,
 			latex: true,
+			interactiveQuestions: true,
 		});
-		expect(all).toHaveLength(3);
+		expect(all).toHaveLength(4);
 		expect(all[0]).toContain("[[Note Name]]");
 		expect(all[1]).toContain("Markdown tables");
 		expect(all[2]).toContain("Obsidian Flavored Markdown");
+		expect(all[3]).toContain("ask_question");
 	});
 });

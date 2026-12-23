@@ -1694,6 +1694,23 @@ export class AgentClientSettingTab extends PluginSettingTab {
 										await this.plugin.saveSettings();
 									}),
 							);
+						new Setting(nestedEl)
+							.setName("Interactive questions")
+							.setDesc(
+								"Ask agents to use interactive question prompts (e.g. ask_question) when presenting discrete choices instead of plain-text lists.",
+							)
+							.addToggle((toggle) =>
+								toggle
+									.setValue(
+										this.plugin.settings.promptInjection
+											.interactiveQuestions,
+									)
+									.onChange(async (value) => {
+										this.plugin.settings.promptInjection.interactiveQuestions =
+											value;
+										await this.plugin.saveSettings();
+									}),
+							);
 					}
 				},
 			{

@@ -1,5 +1,5 @@
 import * as React from "react";
-const { useState, useMemo } = React;
+const { useState, useMemo, useCallback, useSyncExternalStore } = React;
 import type {
 	ElicitationField,
 	ElicitationMessageContent,
@@ -28,6 +28,62 @@ interface ElicitationBlockProps {
 		requestId: string,
 		response: ElicitationResponse,
 	) => Promise<void>;
+}
+
+/**
+ * Subscribe to `settingsService` when available so toggling `showEmojis`
+ * updates already-mounted elicitation cards immediately. Falls back to
+ * `plugin.settings` in standalone unit tests without a live store.
+ */
+function useShowEmojis(plugin: AgentClientPlugin): boolean {
+	const settingsService = (
+		plugin as Partial<Pick<AgentClientPlugin, "settingsService">>
+	).settingsService;
+	const subscribe = useCallback(
+		(onStoreChange: () => void) =>
+			settingsService
+				? settingsService.subscribe(onStoreChange)
+				: () => {},
+		[settingsService],
+	);
+	const getSnapshot = useCallback(
+		() =>
+			(settingsService?.getSnapshot() ?? plugin.settings)?.displaySettings
+				?.showEmojis ?? false,
+		[settingsService, plugin],
+	);
+	return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+}
+
+function isFieldAnswered(
+	field: ElicitationField,
+	draft: ElicitationDraft,
+): boolean {
+	const raw = draft[field.name];
+	switch (field.kind) {
+		case "single_select": {
+			const sel = raw as SelectFieldDraft | undefined;
+			if (!sel) return false;
+			if (sel.useOther && field.otherFieldName) {
+				return Boolean(sel.otherText.trim());
+			}
+			return Boolean(sel.value);
+		}
+		case "multi_select": {
+			const multi = raw as MultiSelectFieldDraft | undefined;
+			if (!multi) return false;
+			const hasOther =
+				Boolean(field.otherFieldName) &&
+				multi.useOther &&
+				Boolean(multi.otherText.trim());
+			return multi.values.length > 0 || hasOther;
+		}
+		case "string":
+		case "number":
+			return typeof raw === "string" && raw.trim().length > 0;
+		case "boolean":
+			return typeof raw === "boolean";
+	}
 }
 
 function renderSingleSelectField(
@@ -197,11 +253,12 @@ export function ElicitationBlock({
 	plugin,
 	onRespondElicitation,
 }: ElicitationBlockProps) {
-	const showEmojis = plugin.settings.displaySettings.showEmojis;
+	const showEmojis = useShowEmojis(plugin);
 	const [draft, setDraft] = useState<ElicitationDraft>(() =>
 		buildInitialDraft(content.fields),
 	);
 	const [showErrors, setShowErrors] = useState(false);
+	const [stepIndex, setStepIndex] = useState(0);
 
 	const validation = useMemo(
 		() => validateElicitationDraft(content.fields, draft),
@@ -284,9 +341,56 @@ export function ElicitationBlock({
 		);
 	}
 
+	const isMultiStep = content.fields.length > 1;
+	const clampedStep = Math.min(
+		stepIndex,
+		Math.max(content.fields.length - 1, 0),
+	);
+	const currentField = content.fields[clampedStep];
+	const visibleFields = isMultiStep
+		? currentField
+			? [currentField]
+			: []
+		: content.fields;
+	const isFirstStep = clampedStep === 0;
+	const isLastStep = clampedStep >= content.fields.length - 1;
+	const currentStepError = currentField
+		? validation.errors[currentField.name]
+		: undefined;
+	const invalidEarlierCount = isMultiStep
+		? content.fields.filter(
+				(f, idx) =>
+					idx !== clampedStep && Boolean(validation.errors[f.name]),
+			).length
+		: 0;
+
+	const handleBack = () => {
+		setStepIndex((prev) => Math.max(0, prev - 1));
+	};
+
+	const handleNext = () => {
+		if (!currentField) return;
+		if (currentStepError) {
+			setShowErrors(true);
+			return;
+		}
+		setShowErrors(false);
+		setStepIndex((prev) =>
+			Math.min(content.fields.length - 1, prev + 1),
+		);
+	};
+
 	const handleSubmit = () => {
 		if (!validation.valid) {
 			setShowErrors(true);
+			if (isMultiStep) {
+				const firstInvalidIdx = content.fields.findIndex((f) =>
+					Boolean(validation.errors[f.name]),
+				);
+				if (firstInvalidIdx >= 0) {
+					setStepIndex(firstInvalidIdx);
+				}
+			}
 			return;
 		}
 		if (!onRespondElicitation) return;
@@ -307,14 +411,13 @@ export function ElicitationBlock({
 		void onRespondElicitation(content.requestId, { action: "cancel" });
 	};
 
-	const showHeader = shouldShowElicitationHeader(
-		content.message,
-		content.fields,
-	);
+	const showHeader =
+		!isMultiStep &&
+		shouldShowElicitationHeader(content.message, content.fields);
 
 	return (
 		<div
-			className="agent-client-elicitation agent-client-elicitation-active"
+			className={`agent-client-elicitation agent-client-elicitation-active${isMultiStep ? " agent-client-elicitation-stepper" : ""}`}
 			onKeyDown={(e) => {
 				if (e.key === "Escape") {
 					e.stopPropagation();
@@ -322,6 +425,57 @@ export function ElicitationBlock({
 				}
 			}}
 		>
+			{isMultiStep && (
+				<div className="agent-client-elicitation-stepper-header">
+					<div className="agent-client-elicitation-stepper-title">
+						{showEmojis && (
+							<LucideIcon
+								name="help-circle"
+								className="agent-client-elicitation-icon"
+							/>
+						)}
+						<span>
+							Question {clampedStep + 1} of{" "}
+							{content.fields.length}
+						</span>
+					</div>
+					<div
+						className="agent-client-elicitation-stepper-dots"
+						role="tablist"
+						aria-label="Questions"
+					>
+						{content.fields.map((field, idx) => {
+							const isCurrent = idx === clampedStep;
+							const hasErr =
+								showErrors &&
+								Boolean(validation.errors[field.name]);
+							const answered = isFieldAnswered(field, draft);
+							const dotClasses = [
+								"agent-client-elicitation-step-dot",
+								isCurrent ? "is-current" : "",
+								hasErr ? "has-error" : "",
+								!isCurrent && !hasErr && answered
+									? "is-answered"
+									: "",
+							]
+								.filter(Boolean)
+								.join(" ");
+							return (
+								<button
+									key={field.name}
+									type="button"
+									role="tab"
+									aria-selected={isCurrent}
+									aria-label={`Question ${idx + 1}: ${getFieldLabel(field)}`}
+									title={getFieldLabel(field)}
+									className={dotClasses}
+									onClick={() => setStepIndex(idx)}
+								/>
+							);
+						})}
+					</div>
+				</div>
+			)}
 			{showHeader && (
 				<div className="agent-client-elicitation-header">
 					{showEmojis && (
@@ -334,7 +488,7 @@ export function ElicitationBlock({
 				</div>
 			)}
 			<div className="agent-client-elicitation-fields">
-				{content.fields.map((field) => {
+				{visibleFields.map((field) => {
 					const label = getFieldLabel(field);
 					const description = getFieldDescription(field);
 					const error = showErrors
@@ -416,11 +570,11 @@ export function ElicitationBlock({
 											}))
 										}
 										onKeyDown={(e) => {
-											if (
-												e.key === "Enter" &&
-												content.fields.length === 1 &&
-												validation.valid
-											) {
+											if (e.key !== "Enter") return;
+											if (isMultiStep && !isLastStep) {
+												e.preventDefault();
+												handleNext();
+											} else if (validation.valid) {
 												e.preventDefault();
 												handleSubmit();
 											}
@@ -482,29 +636,90 @@ export function ElicitationBlock({
 					);
 				})}
 			</div>
-			<div className="agent-client-elicitation-actions">
-				<button
-					type="button"
-					className="mod-cta agent-client-elicitation-submit"
-					disabled={!validation.valid}
-					onClick={handleSubmit}
-				>
-					Submit
-				</button>
-				<button
-					type="button"
-					className="agent-client-elicitation-decline"
-					onClick={handleDecline}
-				>
-					Decline
-				</button>
-				<button
-					type="button"
-					className="agent-client-elicitation-cancel"
-					onClick={handleCancel}
-				>
-					Cancel
-				</button>
+			{isMultiStep && isLastStep && invalidEarlierCount > 0 && (
+				<div className="agent-client-elicitation-error">
+					{invalidEarlierCount} earlier{" "}
+					{invalidEarlierCount === 1 ? "question needs" : "questions need"}{" "}
+					an answer.
+				</div>
+			)}
+			<div
+				className={`agent-client-elicitation-actions${isMultiStep ? " agent-client-elicitation-actions-stepper" : ""}`}
+			>
+				{isMultiStep ? (
+					<>
+						<div className="agent-client-elicitation-actions-nav">
+							<button
+								type="button"
+								className="agent-client-elicitation-back"
+								disabled={isFirstStep}
+								onClick={handleBack}
+							>
+								Back
+							</button>
+							{isLastStep ? (
+								<button
+									type="button"
+									className="mod-cta agent-client-elicitation-submit"
+									disabled={!validation.valid}
+									onClick={handleSubmit}
+								>
+									Submit
+								</button>
+							) : (
+								<button
+									type="button"
+									className="mod-cta agent-client-elicitation-submit agent-client-elicitation-next"
+									disabled={Boolean(currentStepError)}
+									onClick={handleNext}
+								>
+									Next
+								</button>
+							)}
+						</div>
+						<div className="agent-client-elicitation-actions-secondary">
+							<button
+								type="button"
+								className="agent-client-elicitation-decline"
+								onClick={handleDecline}
+							>
+								Decline
+							</button>
+							<button
+								type="button"
+								className="agent-client-elicitation-cancel"
+								onClick={handleCancel}
+							>
+								Cancel
+							</button>
+						</div>
+					</>
+				) : (
+					<>
+						<button
+							type="button"
+							className="mod-cta agent-client-elicitation-submit"
+							disabled={!validation.valid}
+							onClick={handleSubmit}
+						>
+							Submit
+						</button>
+						<button
+							type="button"
+							className="agent-client-elicitation-decline"
+							onClick={handleDecline}
+						>
+							Decline
+						</button>
+						<button
+							type="button"
+							className="agent-client-elicitation-cancel"
+							onClick={handleCancel}
+						>
+							Cancel
+						</button>
+					</>
+				)}
 			</div>
 		</div>
 	);

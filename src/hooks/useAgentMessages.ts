@@ -443,6 +443,9 @@ export function useAgentMessages(
 									wikiLinks:
 										settings.promptInjection.wikiLinks,
 									tables: settings.promptInjection.tables,
+									interactiveQuestions:
+										settings.promptInjection
+											.interactiveQuestions,
 								}
 							: undefined,
 					expandWikilinkContext: settings.expandWikilinkContext,
