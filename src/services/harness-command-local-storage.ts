@@ -3,7 +3,7 @@
  *
  * Absolute binary paths stay in vault- and device-scoped localStorage
  * (Obsidian loadLocalStorage / saveLocalStorage). Synced data.json only
- * keeps a portable command (`agent` / `agy_acp_server.par`) so Mac/Windows
+ * keeps a portable command (`agent` / `agy`) so Mac/Windows
  * and two Macs with different installs do not overwrite each other.
  */
 
@@ -12,9 +12,10 @@ import type { AgentClientPluginSettings } from "../types/settings";
 import type { FloatingWindowLocalStorageAccess } from "./floating-window-local-storage";
 import { isAbsolutePath } from "../utils/paths";
 import {
-	ANTIGRAVITY_BRIDGE_EXE,
-	ANTIGRAVITY_BRIDGE_PAR,
+	ANTIGRAVITY_CLI_EXE,
+	ANTIGRAVITY_CLI_NAME,
 	ANTIGRAVITY_PRESET_ID,
+	ANTIGRAVITY_REGISTRY_CLI_NAME,
 } from "../harnesses/antigravity/paths";
 import { CURSOR_PRESET_ID } from "../harnesses/cursor/preset";
 
@@ -43,7 +44,7 @@ export function portableHarnessCommand(
 	presetId: PerDeviceCommandPresetId,
 ): string {
 	return presetId === ANTIGRAVITY_PRESET_ID
-		? ANTIGRAVITY_BRIDGE_PAR
+		? ANTIGRAVITY_CLI_NAME
 		: "agent";
 }
 
@@ -55,7 +56,9 @@ export function isPortableHarnessCommand(
 	if (!trimmed) return true;
 	if (presetId === CURSOR_PRESET_ID) return trimmed === "agent";
 	return (
-		trimmed === ANTIGRAVITY_BRIDGE_PAR || trimmed === ANTIGRAVITY_BRIDGE_EXE
+		trimmed === ANTIGRAVITY_CLI_NAME ||
+		trimmed === ANTIGRAVITY_CLI_EXE ||
+		trimmed === ANTIGRAVITY_REGISTRY_CLI_NAME
 	);
 }
 

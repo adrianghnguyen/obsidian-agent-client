@@ -60,7 +60,7 @@ function makeSettings(
 			antigravity: preset(
 				"antigravity",
 				"Antigravity",
-				"/Users/test/Library/agy-acp-server/agy_acp_server.par",
+				"/Users/test/.local/bin/agy",
 			),
 		},
 		customAgents: [],

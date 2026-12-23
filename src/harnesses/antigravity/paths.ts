@@ -1,81 +1,80 @@
 /**
- * Platform paths for the Antigravity ACP bridge.
+ * Platform paths for the unified Antigravity CLI (`agy`).
  *
- * The `agy` CLI has no `acp` subcommand — Agent Client spawns the bridge
- * binary directly. macOS/Linux use agy_acp_server.par; Windows uses
- * agy_acp_server.exe. macOS ACP Registry installs land under
- * ~/Library/agy-acp-server/; Linux/Windows follow the same layout pattern.
+ * Agent Client spawns `agy acp --process-per-session` directly (matching the
+ * official ACP Registry manifest for `antigravity-acp`).
  */
 
 import { access, stat } from "fs/promises";
 import { constants } from "fs";
 import { homedir } from "os";
-import { dirname, join } from "path";
+import { join } from "path";
 import { Platform } from "obsidian";
 
 export const ANTIGRAVITY_PRESET_ID = "antigravity";
-export const ANTIGRAVITY_BRIDGE_PAR = "agy_acp_server.par";
-export const ANTIGRAVITY_BRIDGE_EXE = "agy_acp_server.exe";
-/** Zip sibling required for session/new unless ANTIGRAVITY_HARNESS_PATH is set. */
-export const ANTIGRAVITY_HARNESS_FILENAME = "localharness_external";
+export const ANTIGRAVITY_CLI_NAME = "agy";
+export const ANTIGRAVITY_CLI_EXE = "agy.exe";
+export const ANTIGRAVITY_REGISTRY_CLI_NAME = "antigravity";
+/** Default args for the unified Antigravity CLI ACP server (per ACP Registry). */
+export const ANTIGRAVITY_CLI_ACP_ARGS: readonly string[] = [
+	"acp",
+	"--process-per-session",
+];
 /** ACP authenticate method for GEMINI_API_KEY mode (already in spawn env). */
 export const ANTIGRAVITY_SESSION_AUTH_METHOD = "gemini-api-key";
 
-/** Current-platform bridge basename (.exe on Windows, .par elsewhere). */
-export function getAntigravityBridgeFilename(): string {
-	return Platform.isWin ? ANTIGRAVITY_BRIDGE_EXE : ANTIGRAVITY_BRIDGE_PAR;
+/** Current-platform CLI basename (`agy.exe` on Windows, `agy` elsewhere). */
+export function getAntigravityCliFilename(): string {
+	return Platform.isWin ? ANTIGRAVITY_CLI_EXE : ANTIGRAVITY_CLI_NAME;
 }
 
-/** Legacy alias for the macOS/Linux basename. Prefer getAntigravityBridgeFilename(). */
-export const ANTIGRAVITY_BRIDGE_FILENAME = ANTIGRAVITY_BRIDGE_PAR;
+/** Return true if command points to the unified `agy` / `antigravity` CLI binary. */
+export function isAntigravityCliCommand(command: string): boolean {
+	const trimmed = command.trim();
+	const name = (trimmed.split(/[\\/]/).pop() ?? "").toLowerCase();
+	return (
+		name === ANTIGRAVITY_CLI_NAME ||
+		name === ANTIGRAVITY_CLI_EXE ||
+		name === ANTIGRAVITY_REGISTRY_CLI_NAME ||
+		name === `${ANTIGRAVITY_REGISTRY_CLI_NAME}.exe`
+	);
+}
 
 const home = (): string =>
 	process.env.HOME || process.env.USERPROFILE || homedir();
 
-/** Candidate bridge paths in probe order (AGY_ACP_BIN first when set). */
-export function getAntigravityBridgeCandidates(): string[] {
+/** Candidate unified `agy` CLI paths in probe order (`AGY_ACP_BIN` first when set). */
+export function getAntigravityCliCandidates(): string[] {
 	const candidates: string[] = [];
 	const agyAcpBin = process.env.AGY_ACP_BIN?.trim();
 	if (agyAcpBin) {
 		candidates.push(agyAcpBin);
 	}
 
-	if (Platform.isMacOS) {
-		candidates.push(
-			join(home(), "Library", "agy-acp-server", ANTIGRAVITY_BRIDGE_PAR),
-		);
-	} else if (Platform.isWin) {
+	if (Platform.isWin) {
 		const localAppData =
 			process.env.LOCALAPPDATA ?? join(home(), "AppData", "Local");
 		candidates.push(
-			join(localAppData, "agy-acp-server", ANTIGRAVITY_BRIDGE_EXE),
-			join(localAppData, "agy-acp-server", ANTIGRAVITY_BRIDGE_PAR),
+			join(localAppData, "antigravity", "bin", ANTIGRAVITY_CLI_EXE),
+			join(home(), ".local", "bin", ANTIGRAVITY_CLI_EXE),
 		);
 	} else {
 		candidates.push(
-			join(home(), ".local", "bin", ANTIGRAVITY_BRIDGE_PAR),
-			join(
-				home(),
-				".local",
-				"opt",
-				"agy-acp",
-				"current",
-				ANTIGRAVITY_BRIDGE_PAR,
-			),
+			join(home(), ".local", "bin", ANTIGRAVITY_CLI_NAME),
+			join("/opt", "homebrew", "bin", ANTIGRAVITY_CLI_NAME),
+			join("/usr", "local", "bin", ANTIGRAVITY_CLI_NAME),
 		);
 	}
 
 	return [...new Set(candidates)];
 }
 
-/** Default bridge path shown in settings before auto-detect runs. */
-export function getDefaultAntigravityBridgePath(): string {
-	return (
-		getAntigravityBridgeCandidates()[0] ?? getAntigravityBridgeFilename()
-	);
+/** Default CLI path shown in settings before auto-detect runs. */
+export function getDefaultAntigravityCliPath(): string {
+	return getAntigravityCliCandidates()[0] ?? getAntigravityCliFilename();
 }
 
-async function isExecutableBridge(path: string): Promise<boolean> {
+async function isExecutableBinary(path: string): Promise<boolean> {
 	try {
 		const st = await stat(path);
 		if (!st.isFile()) return false;
@@ -91,63 +90,25 @@ async function isExecutableBridge(path: string): Promise<boolean> {
 	}
 }
 
-/** Resolve the first existing bridge binary from platform candidates. */
-export async function resolveAntigravityBridgePath(): Promise<string | null> {
-	for (const candidate of getAntigravityBridgeCandidates()) {
-		if (await isExecutableBridge(candidate)) {
+/** Resolve the first existing unified `agy` CLI binary from platform candidates. */
+export async function resolveAntigravityCliPath(): Promise<string | null> {
+	for (const candidate of getAntigravityCliCandidates()) {
+		if (await isExecutableBinary(candidate)) {
 			return candidate;
 		}
 	}
 	return null;
 }
 
-/** Resolve a configured path, or fall back to platform auto-detect. */
-export async function resolveAntigravityBridgeForSpawn(
+/** Resolve a configured path, or fall back to platform auto-detect for `agy`. */
+export async function resolveAntigravityCliForSpawn(
 	configuredPath: string,
 ): Promise<string | null> {
 	const trimmed = configuredPath.trim();
-	if (trimmed.length > 0 && (await isExecutableBridge(trimmed))) {
+	if (trimmed.length > 0 && (await isExecutableBinary(trimmed))) {
 		return trimmed;
 	}
-	return resolveAntigravityBridgePath();
-}
-
-/** Same as resolveAntigravityBridgeForSpawn (chat and health share this). */
-export async function resolveAntigravitySpawnBridge(
-	configuredPath: string,
-): Promise<string | null> {
-	return resolveAntigravityBridgeForSpawn(configuredPath);
-}
-
-/** Companion binary candidates: env override, sibling of the .par, ~/.local/bin. */
-export function getAntigravityCompanionCandidates(
-	bridgePath: string | null,
-	env: Record<string, string> = {},
-): string[] {
-	const candidates: string[] = [];
-	const fromEnv =
-		env.ANTIGRAVITY_HARNESS_PATH?.trim() ||
-		process.env.ANTIGRAVITY_HARNESS_PATH?.trim();
-	if (fromEnv) {
-		candidates.push(fromEnv);
-	}
-	if (bridgePath?.trim()) {
-		candidates.push(join(dirname(bridgePath), ANTIGRAVITY_HARNESS_FILENAME));
-	}
-	candidates.push(join(home(), ".local", "bin", ANTIGRAVITY_HARNESS_FILENAME));
-	return [...new Set(candidates)];
-}
-
-export async function resolveAntigravityCompanionPath(
-	bridgePath: string | null,
-	env: Record<string, string> = {},
-): Promise<string | null> {
-	for (const candidate of getAntigravityCompanionCandidates(bridgePath, env)) {
-		if (await isExecutableBridge(candidate)) {
-			return candidate;
-		}
-	}
-	return null;
+	return resolveAntigravityCliPath();
 }
 
 export function hasGeminiApiKey(

@@ -1,9 +1,8 @@
 /**
  * Antigravity preset health checks for Settings → Agent Client.
  *
- * Probes the ACP bridge binary, Antigravity ACP auth under
- * ~/.gemini/antigravity-acp/, the localharness companion, and the configured
- * spawn endpoint. Does not spawn the bridge (too slow).
+ * Probes the unified Antigravity CLI (`agy`), auth configuration, and the
+ * spawn endpoint (`agy acp --process-per-session`). Does not spawn the CLI.
  */
 
 import { access, readFile, stat } from "fs/promises";
@@ -11,21 +10,20 @@ import { constants } from "fs";
 import { basename } from "path";
 import { classifyAntigravityAuth, gatherAntigravityAuthSignals } from "./auth";
 import {
-	ANTIGRAVITY_HARNESS_FILENAME,
-	getAntigravityBridgeCandidates,
-	getAntigravityBridgeFilename,
-	getAntigravityCompanionCandidates,
+	ANTIGRAVITY_CLI_ACP_ARGS,
+	getAntigravityCliCandidates,
+	getAntigravityCliFilename,
 	getAntigravityMcpConfigPath,
-	getDefaultAntigravityBridgePath,
-	resolveAntigravityBridgeForSpawn,
-	resolveAntigravityCompanionPath,
+	getDefaultAntigravityCliPath,
+	resolveAntigravityCliForSpawn,
+	resolveAntigravityCliPath,
 } from "./paths";
 import { isPortableHarnessCommand } from "../../services/harness-command-local-storage";
 
 export type AntigravityHealthLevel = "ok" | "warning" | "error";
 
 export interface AntigravityHealthCheck {
-	id: "bridge" | "auth" | "endpoint" | "harness";
+	id: "cli" | "auth" | "endpoint";
 	label: string;
 	status: AntigravityHealthLevel;
 	detail: string;
@@ -57,17 +55,24 @@ async function fileExists(path: string): Promise<boolean> {
 	}
 }
 
-async function checkBridge(
+async function resolveForHealth(configuredPath: string): Promise<string | null> {
+	const explicit = spawnProbePath(configuredPath);
+	if (explicit) {
+		const resolved = await resolveAntigravityCliForSpawn(explicit);
+		return resolved === explicit ? resolved : null;
+	}
+	return resolveAntigravityCliPath();
+}
+
+async function checkCli(
 	configuredPath: string,
 ): Promise<AntigravityHealthCheck> {
-	const filename = getAntigravityBridgeFilename();
-	const resolved = await resolveAntigravityBridgeForSpawn(
-		spawnProbePath(configuredPath),
-	);
+	const filename = getAntigravityCliFilename();
+	const resolved = await resolveForHealth(configuredPath);
 	if (resolved) {
 		return {
-			id: "bridge",
-			label: "ACP bridge",
+			id: "cli",
+			label: "Antigravity CLI",
 			status: "ok",
 			detail: `Found ${basename(resolved)} at ${resolved}`,
 		};
@@ -75,23 +80,24 @@ async function checkBridge(
 
 	if (spawnProbePath(configuredPath)) {
 		return {
-			id: "bridge",
-			label: "ACP bridge",
+			id: "cli",
+			label: "Antigravity CLI",
 			status: "error",
 			detail: `Configured path ${configuredPath.trim()} is missing or not executable.`,
 			suggestion:
-				"Fix the Path or click Auto-detect. Chat probes this computer's default install if Path is empty.",
+				"Fix the Path or click Auto-detect. Chat probes this computer's default agy install if Path is empty.",
 		};
 	}
 
-	const candidates = getAntigravityBridgeCandidates();
+	const candidates = getAntigravityCliCandidates();
 	const probed = candidates.slice(0, 3).join(", ");
 	return {
-		id: "bridge",
-		label: "ACP bridge",
+		id: "cli",
+		label: "Antigravity CLI",
 		status: "error",
 		detail: `${filename} not found. Probed: ${probed}${candidates.length > 3 ? ", …" : ""}`,
-		suggestion: `Install the Antigravity ACP bridge from the ACP Registry (Zed: Agents → Antigravity) or copy ${filename} into the platform install folder, then click Auto-detect.`,
+		suggestion:
+			"Install the Antigravity CLI (`curl -fsSL https://antigravity.google/cli/install.sh | bash`) or run `agy update`, then click Auto-detect.",
 	};
 }
 
@@ -116,16 +122,14 @@ async function checkAuth(
 async function checkEndpoint(
 	configuredPath: string,
 ): Promise<AntigravityHealthCheck> {
-	const resolved = await resolveAntigravityBridgeForSpawn(
-		spawnProbePath(configuredPath),
-	);
+	const resolved = await resolveForHealth(configuredPath);
 
 	if (resolved) {
 		return {
 			id: "endpoint",
 			label: "ACP endpoint",
 			status: "ok",
-			detail: `Spawn command: ${resolved}`,
+			detail: `Spawn command: ${resolved} ${ANTIGRAVITY_CLI_ACP_ARGS.join(" ")}`,
 		};
 	}
 
@@ -143,7 +147,7 @@ async function checkEndpoint(
 			status: "error",
 			detail,
 			suggestion:
-				"Fix the Path below or click Auto-detect. Agent Client calls this binary directly — there is no `agy acp` subcommand.",
+				"Fix the Path below or click Auto-detect. Agent Client spawns `agy acp --process-per-session`.",
 		};
 	}
 
@@ -151,39 +155,9 @@ async function checkEndpoint(
 		id: "endpoint",
 		label: "ACP endpoint",
 		status: "warning",
-		detail: `No path configured; will probe ${getDefaultAntigravityBridgePath()} on connect.`,
+		detail: `No path configured; will probe ${getDefaultAntigravityCliPath()} on connect.`,
 		suggestion:
-			"Leave Path empty to auto-detect on this computer, or click Auto-detect to save it here.",
-	};
-}
-
-async function checkHarness(
-	configuredPath: string,
-	env?: Record<string, string>,
-): Promise<AntigravityHealthCheck> {
-	const bridge = await resolveAntigravityBridgeForSpawn(
-		spawnProbePath(configuredPath),
-	);
-	const resolved = await resolveAntigravityCompanionPath(bridge, env ?? {});
-	if (resolved) {
-		return {
-			id: "harness",
-			label: "Local harness",
-			status: "ok",
-			detail: `Found ${ANTIGRAVITY_HARNESS_FILENAME} at ${resolved}`,
-		};
-	}
-
-	const probed = getAntigravityCompanionCandidates(bridge, env ?? {})
-		.slice(0, 3)
-		.join(", ");
-	return {
-		id: "harness",
-		label: "Local harness",
-		status: "error",
-		detail: `${ANTIGRAVITY_HARNESS_FILENAME} not found. Probed: ${probed}`,
-		suggestion:
-			"Install the zip sibling localharness_external next to agy_acp_server.par, or set ANTIGRAVITY_HARNESS_PATH to that binary. The ACP bridge alone is not enough for session/new.",
+			"Leave Path empty or as `agy` to auto-detect on this computer, or click Auto-detect to save it here.",
 	};
 }
 
@@ -201,20 +175,19 @@ export async function checkAntigravityHealth(
 	options: AntigravityHealthOptions = {},
 ): Promise<AntigravityHealthReport> {
 	const env = options.env;
-	const [bridge, auth, endpoint, harness] = await Promise.all([
-		checkBridge(configuredPath),
+	const [cli, auth, endpoint] = await Promise.all([
+		checkCli(configuredPath),
 		checkAuth(env),
 		checkEndpoint(configuredPath),
-		checkHarness(configuredPath, env),
 	]);
-	const checks = [bridge, auth, endpoint, harness];
-	const resolved = await resolveAntigravityBridgeForSpawn(
-		spawnProbePath(configuredPath),
-	);
+	const checks = [cli, auth, endpoint];
+	const resolved = await resolveForHealth(configuredPath);
 	return {
 		overall: overallStatus(checks),
 		checks,
-		endpoint: resolved ?? (configuredPath.trim() || "(unresolved)"),
+		endpoint: resolved
+			? `${resolved} ${ANTIGRAVITY_CLI_ACP_ARGS.join(" ")}`
+			: configuredPath.trim() || "(unresolved)",
 	};
 }
 

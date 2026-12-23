@@ -18,19 +18,18 @@ import { antigravityPreset } from "./preset";
 export { antigravityPreset } from "./preset";
 export {
 	ANTIGRAVITY_PRESET_ID,
-	ANTIGRAVITY_BRIDGE_FILENAME,
-	ANTIGRAVITY_HARNESS_FILENAME,
-	ANTIGRAVITY_BRIDGE_PAR,
-	ANTIGRAVITY_BRIDGE_EXE,
+	ANTIGRAVITY_CLI_ACP_ARGS,
+	ANTIGRAVITY_CLI_EXE,
+	ANTIGRAVITY_CLI_NAME,
+	ANTIGRAVITY_REGISTRY_CLI_NAME,
 	ANTIGRAVITY_SESSION_AUTH_METHOD,
-	getAntigravityBridgeFilename,
-	getDefaultAntigravityBridgePath,
-	getAntigravityCompanionCandidates,
+	getAntigravityCliCandidates,
+	getAntigravityCliFilename,
+	getDefaultAntigravityCliPath,
 	hasGeminiApiKey,
-	resolveAntigravityBridgePath,
-	resolveAntigravityBridgeForSpawn,
-	resolveAntigravityCompanionPath,
-	resolveAntigravitySpawnBridge,
+	isAntigravityCliCommand,
+	resolveAntigravityCliForSpawn,
+	resolveAntigravityCliPath,
 } from "./paths";
 export {
 	classifyAntigravityAuth,
@@ -96,9 +95,9 @@ function mapConnectionError(
 	};
 }
 
-/** Empty-state copy while the ACP bridge finishes a cold initialize. */
+/** Empty-state copy while `agy acp` finishes a cold initialize. */
 export const ANTIGRAVITY_CONNECTING_COPY =
-	"Starting ACP bridge… first initialize can take about 30 seconds";
+	"Starting Antigravity ACP… first initialize can take about 30 seconds";
 
 export const antigravityHarness = defineHarness(antigravityPreset, {
 	healthCheck,

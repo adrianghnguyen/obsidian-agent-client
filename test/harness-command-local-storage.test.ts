@@ -13,7 +13,7 @@ import {
 } from "../src/services/harness-command-local-storage";
 import type { FloatingWindowLocalStorageAccess } from "../src/services/floating-window-local-storage";
 import { DEFAULT_SETTINGS } from "../src/services/default-settings";
-import { ANTIGRAVITY_BRIDGE_PAR } from "../src/harnesses/antigravity/paths";
+import { ANTIGRAVITY_CLI_NAME } from "../src/harnesses/antigravity/paths";
 import type { AgentClientPluginSettings } from "../src/types/settings";
 import type { PresetAgentUserSettings } from "../src/types/agent";
 
@@ -65,7 +65,7 @@ describe("portableHarnessCommand", () => {
 	it("is OS-agnostic so data.json does not store Mac vs Windows paths", () => {
 		expect(portableHarnessCommand("cursor")).toBe("agent");
 		expect(portableHarnessCommand("antigravity")).toBe(
-			ANTIGRAVITY_BRIDGE_PAR,
+			ANTIGRAVITY_CLI_NAME,
 		);
 		expect(isPortableHarnessCommand("cursor", "agent")).toBe(true);
 		expect(isPortableHarnessCommand("cursor", "")).toBe(true);
@@ -73,16 +73,14 @@ describe("portableHarnessCommand", () => {
 			isPortableHarnessCommand("cursor", "/opt/homebrew/bin/agent"),
 		).toBe(false);
 		expect(
-			isPortableHarnessCommand("antigravity", ANTIGRAVITY_BRIDGE_PAR),
+			isPortableHarnessCommand("antigravity", ANTIGRAVITY_CLI_NAME),
 		).toBe(true);
+		expect(isPortableHarnessCommand("antigravity", "agy.exe")).toBe(true);
+		expect(isPortableHarnessCommand("antigravity", "antigravity")).toBe(
+			true,
+		);
 		expect(
-			isPortableHarnessCommand("antigravity", "agy_acp_server.exe"),
-		).toBe(true);
-		expect(
-			isPortableHarnessCommand(
-				"antigravity",
-				"/Users/a/Library/agy-acp-server/agy_acp_server.par",
-			),
+			isPortableHarnessCommand("antigravity", "/Users/a/.local/bin/agy"),
 		).toBe(false);
 	});
 });
@@ -97,15 +95,15 @@ describe("harness-command-local-storage round-trip", () => {
 	it("round-trips per-preset paths", () => {
 		writeHarnessCommandLocalMap(access, {
 			cursor: "/opt/homebrew/bin/agent",
-			antigravity: "/Users/a/Library/agy-acp-server/agy_acp_server.par",
+			antigravity: "/Users/a/.local/bin/agy",
 		});
 		expect(readHarnessCommandLocalMap(access)).toEqual({
 			cursor: "/opt/homebrew/bin/agent",
-			antigravity: "/Users/a/Library/agy-acp-server/agy_acp_server.par",
+			antigravity: "/Users/a/.local/bin/agy",
 		});
 		expect(access.store.get(HARNESS_COMMAND_LOCAL_KEY)).toEqual({
 			cursor: "/opt/homebrew/bin/agent",
-			antigravity: "/Users/a/Library/agy-acp-server/agy_acp_server.par",
+			antigravity: "/Users/a/.local/bin/agy",
 		});
 	});
 
@@ -120,23 +118,21 @@ describe("harness-command-local-storage round-trip", () => {
 });
 
 describe("applyHarnessCommandOverlay per-OS", () => {
-	const macBridge =
-		"/Users/a/Library/agy-acp-server/agy_acp_server.par";
-	const winBridge =
-		"C:\\Users\\a\\AppData\\Local\\agy-acp-server\\agy_acp_server.exe";
+	const macCli = "/Users/a/.local/bin/agy";
+	const winCli = "C:\\Users\\a\\AppData\\Local\\antigravity\\bin\\agy.exe";
 	const winCursor = "C:\\Users\\a\\AppData\\Local\\cursor-agent\\agent.exe";
 
 	it("ignores a synced Windows absolute path on a Mac (file missing)", () => {
 		expect(
 			applyHarnessCommandOverlay({
 				presetId: "antigravity",
-				syncedCommand: winBridge,
+				syncedCommand: winCli,
 				localCommand: null,
 				pathExists: existsSet([]),
 			}),
 		).toEqual({
-			runtimeCommand: ANTIGRAVITY_BRIDGE_PAR,
-			persistSynced: ANTIGRAVITY_BRIDGE_PAR,
+			runtimeCommand: ANTIGRAVITY_CLI_NAME,
+			persistSynced: ANTIGRAVITY_CLI_NAME,
 			seedLocal: null,
 			clearLocal: false,
 		});
@@ -162,14 +158,14 @@ describe("applyHarnessCommandOverlay per-OS", () => {
 		expect(
 			applyHarnessCommandOverlay({
 				presetId: "antigravity",
-				syncedCommand: macBridge,
+				syncedCommand: macCli,
 				localCommand: null,
-				pathExists: existsSet([macBridge]),
+				pathExists: existsSet([macCli]),
 			}),
 		).toEqual({
-			runtimeCommand: macBridge,
-			persistSynced: ANTIGRAVITY_BRIDGE_PAR,
-			seedLocal: macBridge,
+			runtimeCommand: macCli,
+			persistSynced: ANTIGRAVITY_CLI_NAME,
+			seedLocal: macCli,
 			clearLocal: false,
 		});
 	});
@@ -196,7 +192,7 @@ describe("applyHarnessCommandOverlay per-device (two Macs, same data.json)", () 
 	const macB = "/opt/homebrew/bin/agent";
 	const synced = settingsWithCommands({
 		cursor: "agent",
-		antigravity: ANTIGRAVITY_BRIDGE_PAR,
+		antigravity: ANTIGRAVITY_CLI_NAME,
 	});
 
 	it("gives each device its own Cursor path against the same synced snapshot", () => {
@@ -278,10 +274,10 @@ describe("applyHarnessCommandOverlay per-device (two Macs, same data.json)", () 
 		expect(a.settings.presetAgents.cursor.command).toBe("agent");
 		expect(b.settings.presetAgents.cursor.command).toBe("agent");
 		expect(a.settings.presetAgents.antigravity.command).toBe(
-			ANTIGRAVITY_BRIDGE_PAR,
+			ANTIGRAVITY_CLI_NAME,
 		);
 		expect(b.settings.presetAgents.antigravity.command).toBe(
-			ANTIGRAVITY_BRIDGE_PAR,
+			ANTIGRAVITY_CLI_NAME,
 		);
 	});
 });
@@ -290,14 +286,13 @@ describe("settingsForSyncedHarnessCommands", () => {
 	it("never writes an absolute path for Cursor or Antigravity", () => {
 		const settings = settingsWithCommands({
 			cursor: "/opt/homebrew/bin/agent",
-			antigravity:
-				"/Users/a/Library/agy-acp-server/agy_acp_server.par",
+			antigravity: "/Users/a/.local/bin/agy",
 			"claude-code-acp": "/opt/claude-agent-acp",
 		});
 		const synced = settingsForSyncedHarnessCommands(settings);
 		expect(synced.presetAgents.cursor.command).toBe("agent");
 		expect(synced.presetAgents.antigravity.command).toBe(
-			ANTIGRAVITY_BRIDGE_PAR,
+			ANTIGRAVITY_CLI_NAME,
 		);
 		expect(synced.presetAgents["claude-code-acp"].command).toBe(
 			"/opt/claude-agent-acp",

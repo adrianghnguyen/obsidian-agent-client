@@ -262,7 +262,7 @@ describe("absorbCustomAgents", () => {
 		const antigravityCustom = {
 			id: "antigravity",
 			displayName: "My Antigravity",
-			command: "/opt/agy_acp_server.par",
+			command: "/Users/test/.local/bin/agy",
 			args: [],
 			env: [],
 		};

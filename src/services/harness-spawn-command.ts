@@ -7,9 +7,11 @@
 import { stat } from "fs/promises";
 import { isAbsolutePath } from "../utils/paths";
 import {
+	ANTIGRAVITY_CLI_ACP_ARGS,
 	ANTIGRAVITY_PRESET_ID,
-	getAntigravityBridgeFilename,
-	resolveAntigravityBridgeForSpawn,
+	getAntigravityCliFilename,
+	isAntigravityCliCommand,
+	resolveAntigravityCliForSpawn,
 } from "../harnesses/antigravity/paths";
 import { CURSOR_PRESET_ID } from "../harnesses/cursor/preset";
 import { isPortableHarnessCommand } from "./harness-command-local-storage";
@@ -25,8 +27,8 @@ export async function resolveHarnessSpawnCommand(
 			? ""
 			: trimmed;
 		return (
-			(await resolveAntigravityBridgeForSpawn(configured)) ??
-			(trimmed || getAntigravityBridgeFilename())
+			(await resolveAntigravityCliForSpawn(configured)) ??
+			(trimmed || getAntigravityCliFilename())
 		);
 	}
 
@@ -45,4 +47,24 @@ export async function resolveHarnessSpawnCommand(
 	}
 
 	return trimmed;
+}
+
+/**
+ * Resolve spawn args for a harness. When Antigravity spawns the unified
+ * `agy` / `antigravity` CLI with no explicit args, supply the ACP Registry
+ * default (`acp --process-per-session`).
+ */
+export function resolveHarnessSpawnArgs(
+	agentId: string,
+	resolvedCommand: string,
+	configuredArgs: string[],
+): string[] {
+	if (
+		agentId === ANTIGRAVITY_PRESET_ID &&
+		configuredArgs.length === 0 &&
+		isAntigravityCliCommand(resolvedCommand)
+	) {
+		return [...ANTIGRAVITY_CLI_ACP_ARGS];
+	}
+	return configuredArgs;
 }

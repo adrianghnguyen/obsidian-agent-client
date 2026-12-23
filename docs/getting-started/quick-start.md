@@ -11,7 +11,7 @@ Agent Client supports multiple AI agents. Choose one to start:
 | **[Claude Code](/agent-setup/claude-code)** | Anthropic | via [ACP adapter](https://github.com/agentclientprotocol/claude-agent-acp) |
 | **[Codex](/agent-setup/codex)** | OpenAI | via [ACP adapter](https://github.com/agentclientprotocol/codex-acp) |
 | **[Cursor](/agent-setup/cursor)** | Cursor | with built-in ACP support (`agent acp`) |
-| **[Antigravity](/agent-setup/antigravity)** | Google | via ACP bridge (`agy_acp_server.par`) |
+| **[Antigravity](/agent-setup/antigravity)** | Google | `agy acp --process-per-session` |
 | **[Custom](/agent-setup/custom-agents)** | Various | [Any ACP-compatible agent](https://agentclientprotocol.com/overview/agents) (e.g., OpenCode, Qwen Code) |
 
 ## Step 2: Install and Configure the Agent

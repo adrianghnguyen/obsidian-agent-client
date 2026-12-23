@@ -7,7 +7,7 @@ import {
 } from "../src/harnesses/antigravity/errors";
 import { AcpErrorCode } from "../src/types/errors";
 
-const endpoint = "/Users/test/Library/agy-acp-server/agy_acp_server.par";
+const endpoint = "/Users/test/.local/bin/agy";
 
 describe("antigravity-errors", () => {
 	it("detects antigravity agent id", () => {
@@ -15,7 +15,7 @@ describe("antigravity-errors", () => {
 		expect(isAntigravityAgent("cursor")).toBe(false);
 	});
 
-	it("maps missing bridge spawn errors", () => {
+	it("maps missing CLI spawn errors", () => {
 		const info = mapAntigravityProcessError(
 			{
 				type: "command_not_found",
@@ -25,9 +25,9 @@ describe("antigravity-errors", () => {
 			},
 			endpoint,
 		);
-		expect(info.title).toContain("bridge not found");
+		expect(info.title).toContain("CLI not found");
 		expect(info.message).toContain(endpoint);
-		expect(info.suggestion).toMatch(/Auto-detect/i);
+		expect(info.suggestion).toMatch(/agy update/i);
 		expect(info.link?.url).toContain("antigravity");
 	});
 
@@ -39,15 +39,16 @@ describe("antigravity-errors", () => {
 		);
 		expect(info.title).toContain("authentication");
 		expect(info.message).toContain(endpoint);
+		expect(info.suggestion).toMatch(/agy acp --login/);
 	});
 
-	it("maps missing localharness errors", () => {
+	it("maps missing binary message errors without legacy bridge hints", () => {
 		const info = mapAntigravityMessageError(
-			"Could not find default localharness binary. Set ANTIGRAVITY_HARNESS_PATH.",
+			"spawn agy ENOENT",
 			endpoint,
 		);
-		expect(info?.title).toMatch(/local harness/i);
-		expect(info?.suggestion).toMatch(/ANTIGRAVITY_HARNESS_PATH/);
+		expect(info?.title).toMatch(/CLI not found/i);
+		expect(info?.suggestion).not.toMatch(/agy_acp_server|localharness/i);
 	});
 
 	it("maps timeout message errors", () => {
@@ -70,6 +71,6 @@ describe("antigravity-errors", () => {
 			endpoint,
 		);
 		expect(info.title).toContain("exited");
-		expect(info.suggestion).toMatch(/Terminal/i);
+		expect(info.suggestion).toMatch(/agy acp --process-per-session/);
 	});
 });

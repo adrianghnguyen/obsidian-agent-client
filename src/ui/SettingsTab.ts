@@ -37,8 +37,8 @@ import {
 	ANTIGRAVITY_PRESET_ID,
 	checkAntigravityHealth,
 	getAntigravityMcpConfigNote,
-	getDefaultAntigravityBridgePath,
-	resolveAntigravityBridgePath,
+	getDefaultAntigravityCliPath,
+	resolveAntigravityCliPath,
 	type AntigravityHealthReport,
 } from "../harnesses/antigravity";
 import {
@@ -2727,7 +2727,7 @@ export class AgentClientSettingTab extends PluginSettingTab {
 
 		const pathPlaceholder =
 			def.presetId === ANTIGRAVITY_PRESET_ID
-				? getDefaultAntigravityBridgePath()
+				? getDefaultAntigravityCliPath()
 				: def.defaultCommand;
 		const pathSetting = new Setting(bodyEl)
 			.setName("Path")
@@ -2748,7 +2748,7 @@ export class AgentClientSettingTab extends PluginSettingTab {
 				await this.updatePresetAgent(def.presetId, { command: path });
 			},
 			def.presetId === ANTIGRAVITY_PRESET_ID
-				? () => resolveAntigravityBridgePath()
+				? () => resolveAntigravityCliPath()
 				: undefined,
 		);
 		// Native Windows may need a different install command than the
@@ -3291,7 +3291,7 @@ export class AgentClientSettingTab extends PluginSettingTab {
 		new Setting(container)
 			.setName("Health check")
 			.setDesc(
-				"Verify the ACP bridge binary, Antigravity ACP auth (~/.gemini/antigravity-acp/), and spawn endpoint before chatting.",
+				"Verify the Antigravity CLI (agy), ACP auth, and spawn endpoint before chatting.",
 			)
 			.addButton((btn) => {
 				btn.setButtonText("Run").onClick(async () => {
@@ -3367,7 +3367,7 @@ export class AgentClientSettingTab extends PluginSettingTab {
 			btn.setButtonText("Auto-detect")
 				.setTooltip(
 					resolvePath
-						? "Probe platform paths for agy_acp_server.par or agy_acp_server.exe"
+						? "Probe platform paths for the Antigravity CLI (agy / agy.exe)"
 						: `Run \`${lookupCmd} ${commandName}\` to find the path`,
 				)
 				.onClick(async () => {
