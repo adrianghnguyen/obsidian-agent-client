@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
 import {
+	countSubagentsInCall,
 	isSubagentToolCall,
+	isToolCallInFlight,
 	resolveToolCallTitle,
 } from "../src/services/tool-call-display";
 
@@ -96,5 +98,69 @@ describe("isSubagentToolCall", () => {
 		expect(
 			resolveToolCallTitle({ rawInput: raw }),
 		).toBe("RunCommand");
+	});
+
+	it("detects Antigravity invoke_subagent with single and batched Subagents", () => {
+		const single = {
+			title: "Running invoke_subagent",
+			rawInput: {
+				Subagents: [
+					{
+						Role: "Vault Publish Researcher",
+						TypeName: "research",
+						Prompt: "Search publish notes",
+					},
+				],
+			},
+		};
+		expect(isSubagentToolCall(single)).toBe(true);
+		expect(countSubagentsInCall(single)).toBe(1);
+		expect(resolveToolCallTitle(single)).toBe("Vault Publish Researcher");
+
+		const batch6 = {
+			title: "Running invoke_subagent",
+			rawInput: {
+				Subagents: [
+					{ Role: "2023 H1 Summarizer", TypeName: "research" },
+					{ Role: "2023 H2 Summarizer", TypeName: "research" },
+					{ Role: "2024 H1 Summarizer", TypeName: "research" },
+					{ Role: "2024 H2 Summarizer", TypeName: "research" },
+					{ Role: "2025 Summarizer", TypeName: "research" },
+					{ Role: "2026 Summarizer", TypeName: "research" },
+				],
+			},
+		};
+		expect(isSubagentToolCall(batch6)).toBe(true);
+		expect(countSubagentsInCall(batch6)).toBe(6);
+		expect(resolveToolCallTitle(batch6)).toBe(
+			"6 subagents: 2023 H1 Summarizer (+5 more)",
+		);
+	});
+
+	it("detects recursive in-flight state across nestedCalls", () => {
+		expect(
+			isToolCallInFlight({
+				status: "completed",
+				nestedCalls: [
+					{
+						type: "tool_call",
+						toolCallId: "child-1",
+						status: "in_progress",
+					},
+				],
+			}),
+		).toBe(true);
+		expect(
+			isToolCallInFlight({
+				status: "completed",
+				nestedCalls: [
+					{
+						type: "tool_call",
+						toolCallId: "child-1",
+						status: "completed",
+					},
+				],
+			}),
+		).toBe(false);
 	});
 });

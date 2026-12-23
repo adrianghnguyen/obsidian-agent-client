@@ -30,17 +30,26 @@ function readString(value: unknown): string | undefined {
 function extractFromRecord(meta: Record<string, unknown>): ToolCallMeta {
 	const claudeCode =
 		asRecord(meta.claudeCode) ?? asRecord(meta["claude-code"]);
+	const antigravity = asRecord(meta.antigravity);
 
 	const parentToolUseId =
 		readString(meta.parentToolUseId) ??
 		readString(meta.parent_tool_use_id) ??
 		readString(claudeCode?.parentToolUseId) ??
-		readString(claudeCode?.parent_tool_use_id);
+		readString(claudeCode?.parent_tool_use_id) ??
+		readString(antigravity?.parentToolUseId) ??
+		readString(antigravity?.parent_tool_use_id);
 
 	const subagent =
-		meta.subagent === true || claudeCode?.subagent === true || undefined;
+		meta.subagent === true ||
+		claudeCode?.subagent === true ||
+		antigravity?.subagent === true ||
+		undefined;
 
-	const title = readString(meta.title) ?? readString(claudeCode?.title);
+	const title =
+		readString(meta.title) ??
+		readString(claudeCode?.title) ??
+		readString(antigravity?.title);
 
 	return { parentToolUseId, subagent, title };
 }

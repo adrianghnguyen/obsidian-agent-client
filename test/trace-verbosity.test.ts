@@ -11,6 +11,7 @@ import {
 	TRACE_VERBOSITY_SUMMARY,
 	extractToolCommand,
 	groupTraceContent,
+	hiddenBufferActiveLabel,
 	hiddenTraceSummary,
 	isHiddenTraceItem,
 	parseTraceVerbosity,
@@ -519,6 +520,75 @@ describe("hiddenTraceSummary", () => {
 		};
 		expect(hiddenTraceSummary([readCall("a"), search])).toBe(
 			"Read 1 file\u2026 Searching",
+		);
+	});
+
+	it("keeps AGY invoke_subagent out of noisy groups and summarizes subagents explicitly", () => {
+		const singleAgySubagent: ToolCallMessageContent = {
+			type: "tool_call",
+			toolCallId: "sub-1",
+			kind: "other",
+			title: "Running invoke_subagent",
+			status: "completed",
+			rawInput: {
+				Subagents: [
+					{
+						Role: "Vault Publish Researcher",
+						TypeName: "research",
+					},
+				],
+			},
+		};
+		const batchAgySubagent: ToolCallMessageContent = {
+			type: "tool_call",
+			toolCallId: "sub-6",
+			kind: "other",
+			title: "Running invoke_subagent",
+			status: "in_progress",
+			rawInput: {
+				Subagents: Array.from({ length: 6 }, (_, i) => ({
+					Role: `Worker ${i + 1}`,
+					TypeName: "research",
+				})),
+			},
+		};
+
+		expect(shouldGroupNoisyTool(singleAgySubagent, "compact")).toBe(false);
+		expect(shouldGroupNoisyTool(batchAgySubagent, "compact")).toBe(false);
+
+		expect(hiddenTraceSummary([singleAgySubagent])).toBe("Ran 1 subagent");
+		expect(hiddenTraceSummary([batchAgySubagent])).toBe(
+			"6 subagents working",
+		);
+		expect(
+			hiddenTraceSummary([{ ...batchAgySubagent, status: "completed" }]),
+		).toBe("Ran 6 subagents");
+
+		expect(
+			hiddenBufferActiveLabel([
+				{ ...singleAgySubagent, status: "in_progress" },
+			]),
+		).toBe("Subagent working: Vault Publish Researcher\u2026");
+		expect(hiddenBufferActiveLabel([batchAgySubagent])).toBe(
+			"6 subagents working\u2026",
+		);
+		expect(
+			hiddenBufferActiveLabel([
+				{
+					...singleAgySubagent,
+					status: "completed",
+					nestedCalls: [
+						{
+							type: "tool_call",
+							toolCallId: "nested-1",
+							status: "pending",
+						},
+					],
+				},
+			]),
+		).toBe("Subagent working: Vault Publish Researcher\u2026");
+		expect(hiddenBufferActiveLabel([readCall("r1")])).toBe(
+			"Working\u2026",
 		);
 	});
 });

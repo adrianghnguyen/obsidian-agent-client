@@ -1137,6 +1137,56 @@ If your plugin does not need CSS, delete this file.
 	background-color: var(--interactive-accent);
 }
 
+@supports (color: oklch(from red l c h)) {
+	.agent-client-message-tool-call-badge {
+		color: oklch(
+			from var(--interactive-accent) clamp(0, (0.66 - l) * 1000, 1) 0 0
+		);
+	}
+}
+
+.agent-client-message-tool-call-badge-active {
+	border: 1px solid
+		color-mix(in srgb, var(--interactive-accent) 50%, var(--text-normal));
+	font-weight: 600;
+}
+
+.agent-client-subagent-list {
+	list-style: none;
+	margin: 6px 0 0 0;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+
+.agent-client-subagent-list-item {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 3px 6px;
+	border-radius: 4px;
+	background: var(--background-primary);
+	border: 1px solid var(--background-modifier-border);
+	font-size: 0.9em;
+}
+
+.agent-client-subagent-list-role {
+	color: var(--text-normal);
+	overflow-wrap: break-word;
+	min-width: 0;
+}
+
+.agent-client-subagent-list-type {
+	margin-left: auto;
+	flex-shrink: 0;
+	padding: 0 5px;
+	border-radius: 3px;
+	font-size: 0.8em;
+	color: var(--text-muted);
+	background: var(--background-secondary);
+}
+
 .agent-client-tool-call-output {
 	margin-top: 6px;
 	padding: 6px 8px;

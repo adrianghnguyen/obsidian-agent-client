@@ -15,7 +15,12 @@ import type {
 	ToolCallFailureAnalysis,
 	TraceVerbosity,
 } from "../types/settings";
-import { isSubagentToolCall } from "./tool-call-display";
+import {
+	countSubagentsInCall,
+	isSubagentToolCall,
+	isToolCallInFlight,
+	resolveToolCallTitle,
+} from "./tool-call-display";
 
 export type { TraceVerbosity };
 
@@ -185,6 +190,7 @@ export type HiddenTraceItem = Extract<
 >;
 
 const HIDDEN_SUMMARY_KIND_ORDER = [
+	"subagent",
 	"read",
 	"search",
 	"fetch",
@@ -203,6 +209,14 @@ function hiddenSummaryPart(
 ): string | null {
 	if (count <= 0) return null;
 	switch (kind) {
+		case "subagent":
+			return inFlight
+				? count === 1
+					? "Subagent working"
+					: `${count} subagents working`
+				: count === 1
+					? "Ran 1 subagent"
+					: `Ran ${count} subagents`;
 		case "read":
 			return count === 1 ? "Read 1 file" : `Read ${count} files`;
 		case "search":
@@ -266,9 +280,17 @@ export function hiddenTraceSummary(items: HiddenTraceItem[]): string {
 			counts.set("think", (counts.get("think") ?? 0) + 1);
 			continue;
 		}
+		if (isSubagentToolCall(item)) {
+			const subCount = countSubagentsInCall(item);
+			counts.set("subagent", (counts.get("subagent") ?? 0) + subCount);
+			if (isToolCallInFlight(item)) {
+				inFlightByKind.set("subagent", true);
+			}
+			continue;
+		}
 		const key = noisyToolGroupKey(item.kind, item.rawInput);
 		counts.set(key, (counts.get(key) ?? 0) + 1);
-		if (item.status === "in_progress" || item.status === "pending") {
+		if (isToolCallInFlight(item)) {
 			inFlightByKind.set(key, true);
 		}
 	}
@@ -295,6 +317,42 @@ export function hiddenTraceSummary(items: HiddenTraceItem[]): string {
 	}
 
 	return parts.length > 0 ? parts.join("\u2026 ") : "Working";
+}
+
+/**
+ * Live label for the collapsed Hidden-mode turn buffer while at least one
+ * tool call is in flight. Surfaces active subagents explicitly so the user
+ * knows a background subagent is still running.
+ */
+export function hiddenBufferActiveLabel(items: HiddenTraceItem[]): string {
+	const activeSubagents = items.filter(
+		(item): item is ToolCallMessageContent =>
+			item.type === "tool_call" &&
+			isSubagentToolCall(item) &&
+			isToolCallInFlight(item),
+	);
+	if (activeSubagents.length === 0) {
+		return "Working\u2026";
+	}
+	const totalSubagents = activeSubagents.reduce(
+		(sum, call) => sum + countSubagentsInCall(call),
+		0,
+	);
+	if (totalSubagents === 1) {
+		const title = resolveToolCallTitle({
+			title: activeSubagents[0].title,
+			kind: activeSubagents[0].kind,
+			rawInput: activeSubagents[0].rawInput,
+			subagent: activeSubagents[0].subagent,
+		});
+		if (title && title !== "Subagent task") {
+			const clipped =
+				title.length > 48 ? `${title.slice(0, 45)}...` : title;
+			return `Subagent working: ${clipped}\u2026`;
+		}
+		return "Subagent working\u2026";
+	}
+	return `${totalSubagents} subagents working\u2026`;
 }
 
 export function isThinkToolKind(kind?: string | null): boolean {
