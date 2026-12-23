@@ -55,7 +55,7 @@ describe("ElicitationBlock UI", () => {
 		expect(screen.getByText("The agent has a question.")).toBeTruthy();
 		const submit = screen.getByRole("button", {
 			name: "Submit",
-		}) as HTMLButtonElement;
+		});
 		expect(submit.disabled).toBe(true);
 
 		fireEvent.click(screen.getByLabelText("Blue"));
@@ -86,7 +86,7 @@ describe("ElicitationBlock UI", () => {
 
 		const submit = screen.getByRole("button", {
 			name: "Submit",
-		}) as HTMLButtonElement;
+		});
 		expect(submit.disabled).toBe(false);
 		fireEvent.click(submit);
 
