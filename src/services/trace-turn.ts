@@ -29,6 +29,10 @@ export type TurnRow =
 	| { type: "compactGroups"; groups: TraceContentGroup[] }
 	| { type: "text"; content: Extract<MessageContent, { type: "text" | "text_with_context" }> }
 	| { type: "permission"; item: ToolCallMessageContent }
+	| {
+			type: "elicitation";
+			content: Extract<MessageContent, { type: "elicitation" }>;
+	  }
 	| { type: "plan"; content: Extract<MessageContent, { type: "plan" }> }
 	| { type: "createPlan"; item: ToolCallMessageContent }
 	| { type: "other"; item: MessageContent };
@@ -150,6 +154,8 @@ function pushVisibleExtras(rows: TurnRow[], contents: MessageContent[]): void {
 			content.permissionRequest?.isActive === true
 		) {
 			rows.push({ type: "permission", item: content });
+		} else if (content.type === "elicitation") {
+			rows.push({ type: "elicitation", content });
 		} else if (content.type === "plan") {
 			rows.push({ type: "plan", content });
 		} else if (
@@ -169,6 +175,7 @@ function isCompactGroupingExcluded(
 	if (index === finalThoughtIdx) return true;
 	if (isAnswerText(content)) return true;
 	if (content.type === "plan") return true;
+	if (content.type === "elicitation") return true;
 	if (isCreatePlanToolContent(content)) return true;
 	if (
 		content.type === "tool_call" &&

@@ -253,6 +253,8 @@ export interface ChatSession {
  */
 
 import type {
+	ElicitationField,
+	ElicitationResponse,
 	PlanEntry,
 	ToolCallContent,
 	ToolCallLocation,
@@ -368,6 +370,48 @@ export interface ToolCallUpdate extends SessionUpdateBase {
 export interface Plan extends SessionUpdateBase {
 	type: "plan";
 	entries: PlanEntry[];
+}
+
+/**
+ * Unstable/v2 plan update identified by plan ID.
+ */
+export interface PlanUpdateEvent extends SessionUpdateBase {
+	type: "plan_update";
+	planId: string;
+	plan:
+		| { kind: "items"; entries: PlanEntry[] }
+		| { kind: "markdown"; content: string }
+		| { kind: "file"; uri: string };
+}
+
+/**
+ * Unstable/v2 plan removal identified by plan ID.
+ */
+export interface PlanRemovedEvent extends SessionUpdateBase {
+	type: "plan_removed";
+	planId: string;
+}
+
+/**
+ * Incoming elicitation (form question) request from the agent.
+ */
+export interface ElicitationRequestUpdate extends SessionUpdateBase {
+	type: "elicitation_request";
+	requestId: string;
+	toolCallId?: string;
+	message: string;
+	fields: ElicitationField[];
+	isActive: boolean;
+}
+
+/**
+ * State update for an existing elicitation request (activated/resolved/cancelled).
+ */
+export interface ElicitationStateUpdate extends SessionUpdateBase {
+	type: "elicitation_update";
+	requestId: string;
+	isActive: boolean;
+	response?: ElicitationResponse;
 }
 
 /**
@@ -515,6 +559,10 @@ export type SessionUpdate =
 	| ToolCall
 	| ToolCallUpdate
 	| Plan
+	| PlanUpdateEvent
+	| PlanRemovedEvent
+	| ElicitationRequestUpdate
+	| ElicitationStateUpdate
 	| AvailableCommandsUpdate
 	| CurrentModeUpdate
 	| SessionInfoUpdate

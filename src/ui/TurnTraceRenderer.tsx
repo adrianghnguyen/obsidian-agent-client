@@ -2,6 +2,7 @@ import * as React from "react";
 const { useState } = React;
 import type {
 	ChatMessage,
+	ElicitationResponse,
 	MessageContent,
 	ToolCallMessageContent,
 } from "../types/chat";
@@ -25,6 +26,7 @@ import {
 } from "../services/trace-verbosity";
 import { ToolCallBlock } from "./ToolCallBlock";
 import { PlanBlock } from "./PlanBlock";
+import { ElicitationBlock } from "./ElicitationBlock";
 import { LucideIcon } from "./shared/IconButton";
 import { MarkdownRenderer } from "./shared/MarkdownRenderer";
 import { CopyButton } from "./shared/CopyButton";
@@ -47,6 +49,10 @@ interface TurnTraceRendererProps {
 	onApprovePermission?: (
 		requestId: string,
 		optionId: string,
+	) => Promise<void>;
+	onRespondElicitation?: (
+		requestId: string,
+		response: ElicitationResponse,
 	) => Promise<void>;
 	/** Fork this turn (through its last assistant message) into a sibling chat. */
 	onFork?: (messageId: string) => void;
@@ -445,6 +451,7 @@ export const TurnTraceRenderer = React.memo(function TurnTraceRenderer({
 	toolCallFailureAnalysis,
 	showLinkedNotesOnAssistantMessages,
 	onApprovePermission,
+	onRespondElicitation,
 	onFork,
 	streamingMessageId,
 }: TurnTraceRendererProps) {
@@ -550,6 +557,17 @@ export const TurnTraceRenderer = React.memo(function TurnTraceRenderer({
 					return (
 						<div key={`plan-${idx}`}>
 							<PlanBlock content={row.content} plugin={plugin} />
+						</div>
+					);
+				}
+				if (row.type === "elicitation") {
+					return (
+						<div key={row.content.requestId}>
+							<ElicitationBlock
+								content={row.content}
+								plugin={plugin}
+								onRespondElicitation={onRespondElicitation}
+							/>
 						</div>
 					);
 				}

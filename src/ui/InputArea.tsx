@@ -213,6 +213,8 @@ export interface InputAreaProps {
 	bootStartedAtMs?: number;
 	/** Permission request is waiting — keep follow-ups queued */
 	hasActivePermission: boolean;
+	/** Interactive question is waiting — keep follow-ups queued */
+	hasActiveElicitation?: boolean;
 	/** Display name of the active agent */
 	agentLabel: string;
 	/** Available slash commands */
@@ -305,6 +307,7 @@ export function InputArea({
 	sessionState = "initializing",
 	bootStartedAtMs,
 	hasActivePermission,
+	hasActiveElicitation = false,
 	agentLabel,
 	availableCommands,
 	chatVariant = "sidebar",
@@ -1363,7 +1366,8 @@ export function InputArea({
 						!isSessionReady ||
 						isSending ||
 						isRestoringSession ||
-						hasActivePermission
+						hasActivePermission ||
+						hasActiveElicitation
 					}
 					onSend={() => void handleSend()}
 					onStop={() => void handleStop()}

@@ -3,6 +3,7 @@ import type * as acp from "@agentclientprotocol/sdk";
 import type { SessionUpdate } from "../types/session";
 import { AcpTypeConverter } from "./type-converter";
 import type { PermissionManager } from "./permission-handler";
+import type { ElicitationManager } from "./elicitation-handler";
 import type { TerminalManager } from "./terminal-handler";
 import type { Logger } from "../utils/logger";
 import { extractToolCallMeta } from "./session-meta";
@@ -27,6 +28,7 @@ export class AcpHandler {
 
 	constructor(
 		private permissionManager: PermissionManager,
+		private elicitationManager: ElicitationManager,
 		private terminalManager: TerminalManager,
 		private getWorkingDirectory: () => string,
 		private getCurrentSessionId: () => string | null,
@@ -128,6 +130,23 @@ export class AcpHandler {
 				});
 				break;
 
+			case "plan_update":
+				this.emitSessionUpdate({
+					type: "plan_update",
+					sessionId,
+					planId: update.plan.id,
+					plan: AcpTypeConverter.toPlanUpdate(update.plan),
+				});
+				break;
+
+			case "plan_removed":
+				this.emitSessionUpdate({
+					type: "plan_removed",
+					sessionId,
+					planId: update.id,
+				});
+				break;
+
 			case "available_commands_update":
 				this.emitSessionUpdate({
 					type: "available_commands_update",
@@ -189,6 +208,12 @@ export class AcpHandler {
 		params: acp.RequestPermissionRequest,
 	): Promise<acp.RequestPermissionResponse> {
 		return this.permissionManager.request(params);
+	}
+
+	createElicitation(
+		params: acp.CreateElicitationRequest,
+	): Promise<acp.CreateElicitationResponse> {
+		return this.elicitationManager.request(params);
 	}
 
 	// ====================================================================

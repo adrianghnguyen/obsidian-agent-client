@@ -21,6 +21,8 @@ export interface ComposerSendFlushGates {
 	sessionState: SessionState;
 	/** Permission banner is showing — do not auto-flush the next queued prompt. */
 	hasActivePermission: boolean;
+	/** Interactive question is showing — do not steer a follow-up prompt until resolved. */
+	hasActiveElicitation?: boolean;
 }
 
 let queuedSendSeq = 0;
@@ -51,6 +53,7 @@ export function canFlushComposerSend(gates: ComposerSendFlushGates): boolean {
 		!gates.isSending &&
 		!gates.isRestoringSession &&
 		!gates.hasActivePermission &&
+		!gates.hasActiveElicitation &&
 		gates.sessionState !== "error"
 	);
 }

@@ -1,7 +1,7 @@
 import * as React from "react";
 const { useRef, useState, useEffect, useCallback, useMemo } = React;
 
-import type { ChatMessage } from "../types/chat";
+import type { ChatMessage, ElicitationResponse } from "../types/chat";
 import type { SessionState } from "../types/session";
 import type {
 	ToolCallFailureAnalysis,
@@ -82,8 +82,15 @@ export interface MessageListProps {
 		requestId: string,
 		optionId: string,
 	) => Promise<void>;
+	/** Callback to respond to an elicitation / interactive question */
+	onRespondElicitation?: (
+		requestId: string,
+		response: ElicitationResponse,
+	) => Promise<void>;
 	/** Whether a permission request is currently pending */
 	hasActivePermission: boolean;
+	/** Whether an interactive question is currently pending */
+	hasActiveElicitation?: boolean;
 	/** Fork a message into a sibling chat. */
 	onForkFromMessage?: (messageId: string) => void;
 }
@@ -119,7 +126,9 @@ export function MessageList({
 	streamResponsesDownwards = false,
 	onToggleStreamResponsesDownwards,
 	onApprovePermission,
+	onRespondElicitation,
 	hasActivePermission,
+	hasActiveElicitation = false,
 	onForkFromMessage,
 }: MessageListProps) {
 	const showConnecting =
@@ -749,6 +758,9 @@ export function MessageList({
 										onApprovePermission={
 											onApprovePermission
 										}
+										onRespondElicitation={
+											onRespondElicitation
+										}
 										onFork={onForkFromMessage}
 										streamingMessageId={
 											isSending
@@ -772,6 +784,9 @@ export function MessageList({
 										}
 										onApprovePermission={
 											onApprovePermission
+										}
+										onRespondElicitation={
+											onRespondElicitation
 										}
 										onFork={onForkFromMessage}
 										forkDisabled={
@@ -802,9 +817,11 @@ export function MessageList({
 						<div className="agent-client-loading-dot"></div>
 						<div className="agent-client-loading-dot"></div>
 					</div>
-					{hasActivePermission && (
+					{(hasActivePermission || hasActiveElicitation) && (
 						<span className="agent-client-loading-status">
-							Waiting for permission...
+							{hasActiveElicitation
+								? "Waiting for answer..."
+								: "Waiting for permission..."}
 						</span>
 					)}
 				</div>

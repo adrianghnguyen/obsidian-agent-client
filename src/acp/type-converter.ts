@@ -1,7 +1,13 @@
 import type * as acp from "@agentclientprotocol/sdk";
-import type { ToolCallContent, PromptContent } from "../types/chat";
+import type {
+	ElicitationField,
+	ElicitationOption,
+	ToolCallContent,
+	PromptContent,
+} from "../types/chat";
 import type {
 	InitializeResult,
+	PlanUpdateEvent,
 	SessionConfigOption,
 	SessionConfigSelectGroup,
 	SessionConfigSelectOption,
@@ -237,6 +243,190 @@ export class AcpTypeConverter {
 					size: content.size,
 				};
 		}
+	}
+
+	/**
+	 * Convert ACP `plan_update` payload to domain `PlanUpdateEvent["plan"]`.
+	 */
+	static toPlanUpdate(plan: acp.PlanUpdateContent): PlanUpdateEvent["plan"] {
+		switch (plan.type) {
+			case "items":
+				return { kind: "items", entries: plan.entries };
+			case "markdown":
+				return { kind: "markdown", content: plan.content };
+			case "file":
+				return { kind: "file", uri: plan.uri };
+		}
+	}
+
+	/**
+	 * Convert an ACP `ElicitationSchema` into domain `ElicitationField[]`.
+	 *
+	 * Detects companion write-in string fields (`${key}_other` from `agy acp`,
+	 * `${key}_custom` from `claude-agent-acp`) and folds them onto the parent
+	 * select field so the UI renders an integrated "Other" option instead of
+	 * a detached text box.
+	 */
+	static toElicitationFields(
+		schema: acp.ElicitationSchema,
+	): ElicitationField[] {
+		const properties = schema.properties ?? {};
+		const requiredSet = new Set(schema.required ?? []);
+		const entries = Object.entries(properties);
+
+		// Map parent select key -> companion write-in string property key
+		const companionByParent = new Map<
+			string,
+			{ name: string; placeholder?: string }
+		>();
+		const consumedCompanions = new Set<string>();
+
+		for (const [key, prop] of entries) {
+			if (prop.type !== "string" || prop.enum || prop.oneOf) {
+				continue;
+			}
+			const match = /^(.+)_(other|custom)$/.exec(key);
+			if (!match) continue;
+			const parentKey = match[1];
+			const parent = properties[parentKey];
+			if (!parent) continue;
+			const parentIsSelect =
+				(parent.type === "string" &&
+					(Array.isArray(parent.oneOf) ||
+						Array.isArray(parent.enum))) ||
+				parent.type === "array";
+			if (!parentIsSelect) continue;
+			if (!companionByParent.has(parentKey)) {
+				companionByParent.set(parentKey, {
+					name: key,
+					placeholder:
+						prop.description?.trim() ||
+						prop.title?.trim() ||
+						undefined,
+				});
+				consumedCompanions.add(key);
+			}
+		}
+
+		const fields: ElicitationField[] = [];
+		for (const [name, prop] of entries) {
+			if (consumedCompanions.has(name)) continue;
+
+			const required = requiredSet.has(name);
+			const title = prop.title ?? undefined;
+			const description = prop.description ?? undefined;
+			const companion = companionByParent.get(name);
+
+			if (prop.type === "string") {
+				if (Array.isArray(prop.oneOf) && prop.oneOf.length > 0) {
+					const options: ElicitationOption[] = prop.oneOf.map(
+						(opt) => ({
+							value: opt.const,
+							label: opt.title,
+						}),
+					);
+					fields.push({
+						kind: "single_select",
+						name,
+						title,
+						description,
+						required,
+						options,
+						defaultValue: prop.default ?? undefined,
+						otherFieldName: companion?.name,
+						otherPlaceholder: companion?.placeholder,
+					});
+				} else if (Array.isArray(prop.enum) && prop.enum.length > 0) {
+					const options: ElicitationOption[] = prop.enum.map(
+						(val) => ({
+							value: val,
+							label: val,
+						}),
+					);
+					fields.push({
+						kind: "single_select",
+						name,
+						title,
+						description,
+						required,
+						options,
+						defaultValue: prop.default ?? undefined,
+						otherFieldName: companion?.name,
+						otherPlaceholder: companion?.placeholder,
+					});
+				} else {
+					fields.push({
+						kind: "string",
+						name,
+						title,
+						description,
+						required,
+						defaultValue: prop.default ?? undefined,
+						minLength: prop.minLength ?? undefined,
+						maxLength: prop.maxLength ?? undefined,
+						pattern: prop.pattern ?? undefined,
+						format: prop.format ?? undefined,
+					});
+				}
+				continue;
+			}
+
+			if (prop.type === "array") {
+				const items = prop.items;
+				const options: ElicitationOption[] =
+					"anyOf" in items
+						? items.anyOf.map((opt) => ({
+								value: opt.const,
+								label: opt.title,
+							}))
+						: items.enum.map((val) => ({
+								value: val,
+								label: val,
+							}));
+				fields.push({
+					kind: "multi_select",
+					name,
+					title,
+					description,
+					required,
+					options,
+					defaultValue: prop.default ?? undefined,
+					minItems: prop.minItems ?? undefined,
+					maxItems: prop.maxItems ?? undefined,
+					otherFieldName: companion?.name,
+					otherPlaceholder: companion?.placeholder,
+				});
+				continue;
+			}
+
+			if (prop.type === "number" || prop.type === "integer") {
+				fields.push({
+					kind: "number",
+					name,
+					title,
+					description,
+					required,
+					integer: prop.type === "integer",
+					defaultValue: prop.default ?? undefined,
+					minimum: prop.minimum ?? undefined,
+					maximum: prop.maximum ?? undefined,
+				});
+				continue;
+			}
+
+			if (prop.type === "boolean") {
+				fields.push({
+					kind: "boolean",
+					name,
+					title,
+					description,
+					required,
+					defaultValue: prop.default ?? undefined,
+				});
+			}
+		}
+
+		return fields;
 	}
 
 	/**

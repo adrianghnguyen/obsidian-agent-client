@@ -1,4 +1,5 @@
 import type AgentClientPlugin from "../plugin";
+import { formatElicitationSummary } from "./elicitation-form";
 import type { ChatMessage, MessageContent } from "../types/chat";
 import { getLogger, Logger } from "../utils/logger";
 import { TFile } from "obsidian";
@@ -312,6 +313,9 @@ session_id: ${sessionId}${tagsLine}
 			case "plan":
 				return this.convertPlanToMarkdown(content);
 
+			case "elicitation":
+				return this.convertElicitationToMarkdown(content);
+
 			case "permission_request":
 				return this.convertPermissionRequestToMarkdown(content);
 
@@ -449,8 +453,19 @@ session_id: ${sessionId}${tagsLine}
 	private convertPlanToMarkdown(
 		content: Extract<MessageContent, { type: "plan" }>,
 	): string {
+		const kind = content.kind ?? "items";
+		if (kind === "markdown" && content.markdown) {
+			const quoted = content.markdown
+				.split("\n")
+				.map((line) => (line ? `> ${line}` : ">"))
+				.join("\n");
+			return `> [!plan] Plan\n${quoted}\n\n`;
+		}
+		if (kind === "file" && content.uri) {
+			return `> [!plan] Plan\n> [${content.uri}](${content.uri})\n\n`;
+		}
 		let md = `> [!plan] Plan\n`;
-		for (const entry of content.entries) {
+		for (const entry of content.entries ?? []) {
 			const status =
 				entry.status === "completed"
 					? "✅"
@@ -458,6 +473,31 @@ session_id: ${sessionId}${tagsLine}
 						? "🔄"
 						: "⏳";
 			md += `> ${status} ${entry.content}\n`;
+		}
+		md += `\n`;
+		return md;
+	}
+
+	private convertElicitationToMarkdown(
+		content: Extract<MessageContent, { type: "elicitation" }>,
+	): string {
+		if (!content.response) {
+			return `> [!question] Question (pending)\n> ${content.message}\n\n`;
+		}
+		if (content.response.action !== "accept") {
+			const status =
+				content.response.action === "decline"
+					? "Declined"
+					: "Cancelled";
+			return `> [!question] Question (${status})\n> ${content.message}\n\n`;
+		}
+		const summary = formatElicitationSummary(
+			content.fields,
+			content.response,
+		);
+		let md = `> [!question] Question\n`;
+		for (const row of summary) {
+			md += `> - ${row.label}: ${row.answer}\n`;
 		}
 		md += `\n`;
 		return md;

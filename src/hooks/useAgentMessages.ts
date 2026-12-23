@@ -9,7 +9,9 @@ import * as React from "react";
 const { useState, useCallback, useMemo, useRef, useEffect } = React;
 
 import type {
+	ActiveElicitation,
 	ChatMessage,
+	ElicitationResponse,
 	MessageContent,
 	ActivePermission,
 	ImagePromptContent,
@@ -40,6 +42,7 @@ import {
 	rebuildToolCallIndex,
 	applySingleUpdate,
 	applyTurnDurationToLastAssistant,
+	findActiveElicitation,
 	findActivePermission,
 	selectOption,
 } from "../services/message-state";
@@ -102,6 +105,14 @@ export interface UseAgentMessagesReturn {
 	approvePermission: (requestId: string, optionId: string) => Promise<void>;
 	approveActivePermission: () => Promise<boolean>;
 	rejectActivePermission: () => Promise<boolean>;
+
+	// Elicitation / interactive questions
+	activeElicitation: ActiveElicitation | null;
+	hasActiveElicitation: boolean;
+	respondToElicitation: (
+		requestId: string,
+		response: ElicitationResponse,
+	) => Promise<void>;
 
 	/** Enqueue a message-level update (used by useAgent for unified handler) */
 	enqueueUpdate: (update: SessionUpdate) => void;
@@ -689,6 +700,34 @@ export function useAgentMessages(
 	}, [activePermission, approvePermission]);
 
 	// ============================================================
+	// Elicitation (Interactive Question) State & Operations
+	// ============================================================
+
+	const activeElicitation = useMemo(
+		() => findActiveElicitation(messages),
+		[messages],
+	);
+
+	const hasActiveElicitation = activeElicitation !== null;
+
+	const respondToElicitation = useCallback(
+		async (
+			requestId: string,
+			response: ElicitationResponse,
+		): Promise<void> => {
+			try {
+				await agentClient.respondToElicitation(requestId, response);
+			} catch (error) {
+				setErrorInfo({
+					title: "Question Error",
+					message: `Failed to respond to question: ${extractErrorMessage(error)}`,
+				});
+			}
+		},
+		[agentClient, setErrorInfo],
+	);
+
+	// ============================================================
 	// Return
 	// ============================================================
 
@@ -710,6 +749,9 @@ export function useAgentMessages(
 		approvePermission,
 		approveActivePermission,
 		rejectActivePermission,
+		activeElicitation,
+		hasActiveElicitation,
+		respondToElicitation,
 		enqueueUpdate,
 	};
 }
