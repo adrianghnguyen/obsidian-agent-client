@@ -4,6 +4,15 @@ High-level overview of user-facing changes on this fork. Keep entries short — 
 
 ## [Unreleased]
 
+## 0.34.1-beta.13
+
+Fix injected prompt instructions and context leaking into live user chat bubbles when using `agy acp`.
+
+### Fixed
+
+- **Live `user_message_chunk` echo leak** — Ignore `user_message_chunk` updates while a prompt is in flight so agents that echo prompt blocks back during live turns (including the unified `agy acp` CLI) no longer append injected formatting instructions, auto-mention text, `<obsidian_note_links>`, or duplicated prompt text into the user bubble. `session/load` history replay without a local transcript continues to work unchanged.
+- **Injected prompt block separation** — Append trailing blank lines to injected text blocks (`systemBlocks`, `<obsidian_note_links>`, auto-mention notes) in embedded-context mode so agents that concatenate consecutive text blocks without separators receive cleanly delimited Markdown. User message text (including leading `/` slash commands) and embedded note resources remain untouched.
+
 ## 0.34.1-beta.12
 
 Add pinned default model & effort per harness and the Antigravity `useG1Credits` toggle.
