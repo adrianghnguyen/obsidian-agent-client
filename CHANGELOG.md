@@ -4,6 +4,15 @@ High-level overview of user-facing changes on this fork. Keep entries short — 
 
 ## [Unreleased]
 
+## 0.34.1-beta.10
+
+Fix interactive questions stalling when Obsidian is hidden and improve light-theme button/radio contrast.
+
+### Fixed
+
+- **Immediate question flush when hidden** — Flushes `elicitation_request` and `elicitation_update` immediately (and uses a `setTimeout` fallback when `document.hidden`) so questions render and fire desktop notifications even while Obsidian is minimized or occluded. Also preserves terminal `elicitation_update` events during cancel cleanup.
+- **Question card contrast** — Added explicit accent/contrast styling for the enabled `Submit` button and radio/checkbox inputs in light and dark themes.
+
 ## 0.34.1-beta.9
 
 Add native ACP plans (`plan_update`, `plan_removed`) and interactive questions (`elicitation/create` + `cursor/ask_question`) across all supported harnesses.
