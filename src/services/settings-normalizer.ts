@@ -328,6 +328,11 @@ export const normalizePresetAgents = (
 			: "";
 		const args = sanitizeArgs(entry.args);
 
+		const useG1Credits =
+			typeof entry.useG1Credits === "boolean"
+				? entry.useG1Credits
+				: undefined;
+
 		result[def.presetId] = {
 			id: def.presetId, // Fixed — never from raw
 			displayName: str(entry.displayName, def.defaultDisplayName),
@@ -337,6 +342,7 @@ export const normalizePresetAgents = (
 			args: args.length > 0 ? args : [...def.defaultArgs],
 			env: normalizeEnvVars(entry.env),
 			enabled: bool(entry.enabled, true),
+			...(useG1Credits !== undefined ? { useG1Credits } : {}),
 		};
 	}
 

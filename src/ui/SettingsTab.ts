@@ -28,6 +28,10 @@ import {
 	TRACE_VERBOSITY_SUMMARY,
 } from "../services/trace-verbosity";
 import {
+	hasPinnedModelDefault,
+	type PinnedModelDefault,
+} from "../services/pinned-model-defaults";
+import {
 	PRESET_AGENTS,
 	type PresetAgentDefinition,
 } from "../services/preset-agents";
@@ -39,6 +43,7 @@ import {
 	getAntigravityMcpConfigNote,
 	getDefaultAntigravityCliPath,
 	resolveAntigravityCliPath,
+	syncAntigravityUseG1Credits,
 	type AntigravityHealthReport,
 } from "../harnesses/antigravity";
 import {
@@ -2764,6 +2769,31 @@ export class AgentClientSettingTab extends PluginSettingTab {
 		);
 
 		if (def.presetId === ANTIGRAVITY_PRESET_ID) {
+			new Setting(bodyEl)
+				.setName("Use AI credit overages")
+				.setDesc(
+					'Synced across devices. Writes "useG1Credits" to ~/.gemini/antigravity-acp/settings.json before starting Antigravity ACP so requests can fall back to Google One AI credits after plan quota runs out.',
+				)
+				.addToggle((toggle) => {
+					toggle
+						.setValue(preset.useG1Credits === true)
+						.onChange(async (value) => {
+							await this.updatePresetAgent(def.presetId, {
+								useG1Credits: value,
+							});
+							const result =
+								await syncAntigravityUseG1Credits(value);
+							if (result === "missing") {
+								new Notice(
+									"Saved. Antigravity ACP settings file not found on this device yet — sign in once and it will sync on connect.",
+								);
+							} else if (result === "invalid") {
+								new Notice(
+									"Saved, but ~/.gemini/antigravity-acp/settings.json could not be parsed as JSON.",
+								);
+							}
+						});
+				});
 			this.renderAntigravityHealthCheck(bodyEl, preset.command);
 		} else {
 			const harness = getHarnessById(def.presetId);
@@ -2812,6 +2842,124 @@ export class AgentClientSettingTab extends PluginSettingTab {
 					});
 				text.inputEl.rows = 3;
 			});
+
+		this.renderPinnedModelDefaults(bodyEl, def.presetId);
+	}
+
+	private renderPinnedModelDefaults(
+		containerEl: HTMLElement,
+		agentId: string,
+	): void {
+		const cached =
+			this.plugin.settings.cachedConfigOptionChoices?.[agentId] ?? [];
+		const pinned = this.plugin.settings.pinnedModelDefaults?.[agentId];
+		const isPinned = hasPinnedModelDefault(pinned);
+
+		const updatePinned = async (
+			updater: (current: PinnedModelDefault) => PinnedModelDefault,
+		) => {
+			const currentMap = {
+				...(this.plugin.settings.pinnedModelDefaults ?? {}),
+			};
+			const next = updater({
+				...(currentMap[agentId] ?? {}),
+				effort: currentMap[agentId]?.effort
+					? { ...currentMap[agentId].effort }
+					: undefined,
+			});
+			if (hasPinnedModelDefault(next)) {
+				currentMap[agentId] = next;
+			} else {
+				delete currentMap[agentId];
+			}
+			await this.plugin.settingsService.updateSettings({
+				pinnedModelDefaults: currentMap,
+			});
+			this.display();
+		};
+
+		const headerSetting = new Setting(containerEl)
+			.setName("Default model & effort")
+			.setDesc(
+				isPinned
+					? "New chats start with these pinned defaults; mid-chat changes apply to that session only."
+					: "Using last-used values. Pin from the chat toolbar or pick defaults below.",
+			);
+
+		if (isPinned) {
+			headerSetting.addButton((btn) => {
+				btn.setButtonText("Clear").onClick(async () => {
+					const currentMap = {
+						...(this.plugin.settings.pinnedModelDefaults ?? {}),
+					};
+					delete currentMap[agentId];
+					await this.plugin.settingsService.updateSettings({
+						pinnedModelDefaults: currentMap,
+					});
+					this.display();
+				});
+			});
+		}
+
+		if (cached.length === 0) {
+			if (isPinned) {
+				const parts: string[] = [];
+				if (pinned?.model) parts.push(`Model: ${pinned.model}`);
+				for (const [k, v] of Object.entries(pinned?.effort ?? {})) {
+					parts.push(`${k}: ${v}`);
+				}
+				headerSetting.setDesc(
+					`Pinned — ${parts.join(", ")}. Open a chat to populate dropdowns.`,
+				);
+			} else {
+				containerEl.createEl("p", {
+					cls: "setting-item-description",
+					text: "Open a chat with this agent and click the pin icon to populate model & effort choices.",
+				});
+			}
+			return;
+		}
+
+		for (const opt of cached) {
+			const isModel = opt.category === "model";
+			const currentValue = isModel
+				? (pinned?.model ?? "")
+				: (pinned?.effort?.[opt.id] ?? "");
+
+			new Setting(containerEl)
+				.setName(isModel ? "Default model" : `Default ${opt.name}`)
+				.addDropdown((dropdown) => {
+					dropdown.addOption("", "Use last used");
+					for (const choice of opt.options) {
+						dropdown.addOption(choice.value, choice.label);
+					}
+					if (
+						currentValue &&
+						!opt.options.some((c) => c.value === currentValue)
+					) {
+						dropdown.addOption(currentValue, currentValue);
+					}
+					dropdown.setValue(currentValue);
+					dropdown.onChange(async (value) => {
+						await updatePinned((cur) => {
+							if (isModel) {
+								if (value) cur.model = value;
+								else delete cur.model;
+							} else {
+								const nextEffort = { ...(cur.effort ?? {}) };
+								if (value) nextEffort[opt.id] = value;
+								else delete nextEffort[opt.id];
+								if (Object.keys(nextEffort).length > 0) {
+									cur.effort = nextEffort;
+								} else {
+									delete cur.effort;
+								}
+							}
+							return cur;
+						});
+					});
+				});
+		}
 	}
 
 	private renderCustomAgents(containerEl: HTMLElement) {

@@ -66,6 +66,11 @@ import {
 	nextAdvertisedMode,
 	type AdvertisedSessionMode,
 } from "../services/session-modes";
+import {
+	doesSessionMatchPinnedDefault,
+	extractPinnableDefaults,
+	hasPinnableConfigOptions,
+} from "../services/pinned-model-defaults";
 import { SessionModeSuggestModal } from "./SessionModeModal";
 import { checkAgentUpdate } from "../services/update-checker";
 import type { SessionStatus } from "../services/view-registry";
@@ -221,6 +226,7 @@ function selectChatPanelSettings(s: AgentClientPluginSettings) {
 		windowsWslMode: s.windowsWslMode,
 		enableSystemNotifications: s.enableSystemNotifications,
 		savedSessions: s.savedSessions,
+		pinnedModelDefaults: s.pinnedModelDefaults,
 		// Agent identity fields back activeAgentLabel + availableAgents (#341/#4).
 		// These change rarely (only via SettingsTab), so adding them to the slice
 		// does not erode the #20 narrow-subscription intent (no high-frequency
@@ -2369,6 +2375,34 @@ export const ChatPanel = React.memo(function ChatPanel({
 			onConfigOptionChange={(configId, value) =>
 				void handleSetConfigOption(configId, value)
 			}
+			canPinDefault={hasPinnableConfigOptions(session.configOptions)}
+			isDefaultPinned={doesSessionMatchPinnedDefault(
+				session.configOptions,
+				settings.pinnedModelDefaults?.[session.agentId],
+			)}
+			onTogglePinDefault={() => {
+				const agentId = session.agentId;
+				if (!agentId) return;
+				const currentPinned = settings.pinnedModelDefaults?.[agentId];
+				const nextMap = { ...(settings.pinnedModelDefaults ?? {}) };
+				if (
+					doesSessionMatchPinnedDefault(
+						session.configOptions,
+						currentPinned,
+					)
+				) {
+					delete nextMap[agentId];
+				} else {
+					const snapshot = extractPinnableDefaults(
+						session.configOptions,
+					);
+					if (!snapshot) return;
+					nextMap[agentId] = snapshot;
+				}
+				void plugin.settingsService.updateSettings({
+					pinnedModelDefaults: nextMap,
+				});
+			}}
 			traceVerbosity={settings.displaySettings.traceVerbosity}
 			onTraceVerbosityChange={handleTraceVerbosityChange}
 			usage={session.usage}

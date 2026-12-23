@@ -43,6 +43,11 @@ export {
 	type AntigravityHealthReport,
 } from "./health";
 export {
+	syncAntigravityUseG1Credits,
+	type AntigravitySettingsSyncIo,
+	type AntigravityUseG1CreditsSyncResult,
+} from "./settings-sync";
+export {
 	isAntigravityAgent,
 	resolveAntigravityEndpoint,
 	mapAntigravityProcessError,

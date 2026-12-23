@@ -185,6 +185,46 @@ function getUsageColorClass(percentage: number): string {
 }
 
 // ============================================================================
+// ToolbarPinButton — pin/unpin current model & effort as harness default
+// ============================================================================
+
+interface ToolbarPinButtonProps {
+	isPinned: boolean;
+	onClick: () => void;
+}
+
+function ToolbarPinButton({ isPinned, onClick }: ToolbarPinButtonProps) {
+	const iconRef = useRef<HTMLSpanElement>(null);
+
+	useEffect(() => {
+		if (iconRef.current) {
+			setIcon(iconRef.current, "pin");
+		}
+	}, [isPinned]);
+
+	const label = isPinned
+		? "Default model & effort pinned — click to unpin"
+		: "Pin current model & effort as default";
+
+	return (
+		<button
+			type="button"
+			className={`agent-client-toolbar-pin-button${isPinned ? " is-pinned" : ""}`}
+			onClick={onClick}
+			title={label}
+			aria-label={label}
+			aria-pressed={isPinned}
+		>
+			<span
+				ref={iconRef}
+				className="agent-client-toolbar-pin-icon"
+				aria-hidden="true"
+			/>
+		</button>
+	);
+}
+
+// ============================================================================
 // InputToolbar
 // ============================================================================
 
@@ -200,6 +240,9 @@ export interface InputToolbarProps {
 	onModeChange?: (modeId: string) => void;
 	configOptions?: SessionConfigOption[];
 	onConfigOptionChange?: (configId: string, value: string) => void;
+	canPinDefault?: boolean;
+	isDefaultPinned?: boolean;
+	onTogglePinDefault?: () => void;
 	traceVerbosity: TraceVerbosity;
 	onTraceVerbosityChange: (value: TraceVerbosity) => void;
 	usage?: SessionUsage;
@@ -216,6 +259,9 @@ export function InputToolbar({
 	onModeChange,
 	configOptions,
 	onConfigOptionChange,
+	canPinDefault = false,
+	isDefaultPinned = false,
+	onTogglePinDefault,
 	traceVerbosity,
 	onTraceVerbosityChange,
 	usage,
@@ -388,6 +434,13 @@ export function InputToolbar({
 							/>
 						)}
 				</>
+			)}
+
+			{canPinDefault && onTogglePinDefault && (
+				<ToolbarPinButton
+					isPinned={isDefaultPinned}
+					onClick={onTogglePinDefault}
+				/>
 			)}
 
 			{shouldShowVerbosityControl(configOptions) && (

@@ -1050,6 +1050,16 @@ export default class AgentClientPlugin extends Plugin {
 			lastUsedModels: strRecord(raw.lastUsedModels),
 			lastUsedModes: strRecord(raw.lastUsedModes),
 			lastUsedConfigOptions: nestedStrRecord(raw.lastUsedConfigOptions),
+			pinnedModelDefaults:
+				raw.pinnedModelDefaults &&
+				typeof raw.pinnedModelDefaults === "object"
+					? (raw.pinnedModelDefaults as AgentClientPluginSettings["pinnedModelDefaults"])
+					: {},
+			cachedConfigOptionChoices:
+				raw.cachedConfigOptionChoices &&
+				typeof raw.cachedConfigOptionChoices === "object"
+					? (raw.cachedConfigOptionChoices as AgentClientPluginSettings["cachedConfigOptionChoices"])
+					: {},
 			// Migration: floatingChatEntry ← enableFloatingChat ← showFloatingButton
 			floatingChatEntry: resolveFloatingChatEntry(
 				raw,
