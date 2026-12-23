@@ -54,6 +54,7 @@ export interface PromptInjectionSettings {
 	latex?: boolean;
 	wikiLinks?: boolean;
 	tables?: boolean;
+	interactiveQuestions?: boolean;
 }
 
 /**
@@ -176,6 +177,8 @@ const WIKI_LINK_INSTRUCTION =
 	"When referencing notes in this vault, use [[Note Name]] wikilink syntax so they become clickable links.";
 const TABLE_INSTRUCTION =
 	"Always leave a blank line before Markdown tables; without it Obsidian renders them as plain text.";
+const INTERACTIVE_QUESTIONS_INSTRUCTION =
+	'When asking the user to choose between discrete options, confirm design decisions, or clarify requirements before proceeding, use the interactive question/elicitation tool (e.g., ask_question) instead of listing options in plain text or ending with an open prompt like "Let me know how you\'d like to proceed:". Reserve plain text only for simple yes/no confirmations or open-ended discussion.';
 
 // ============================================================================
 // Shared Helper Functions
@@ -333,6 +336,10 @@ export function formatPromptInjectionInstructions(
 
 	if (promptInjection.latex) {
 		instructions.push(LATEX_MATH_INSTRUCTION);
+	}
+
+	if (promptInjection.interactiveQuestions) {
+		instructions.push(INTERACTIVE_QUESTIONS_INSTRUCTION);
 	}
 
 	return instructions;

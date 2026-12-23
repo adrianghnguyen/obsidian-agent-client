@@ -29,6 +29,7 @@ export const DEFAULT_SETTINGS: AgentClientPluginSettings = {
 		latex: true,
 		wikiLinks: true,
 		tables: true,
+		interactiveQuestions: true,
 	},
 	debugMode: false,
 	hideUnusedAgents: false,
