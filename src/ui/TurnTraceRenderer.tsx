@@ -19,11 +19,13 @@ import {
 import { formatElapsedDuration } from "../utils/format-elapsed-duration";
 import {
 	groupTraceContent,
+	hiddenBufferActiveLabel,
 	hiddenTraceSummary,
 	noisyToolGroupLabel,
 	type HiddenTraceItem,
 	type TraceContentGroup,
 } from "../services/trace-verbosity";
+import { isToolCallInFlight } from "../services/tool-call-display";
 import { ToolCallBlock } from "./ToolCallBlock";
 import { PlanBlock } from "./PlanBlock";
 import { ElicitationBlock } from "./ElicitationBlock";
@@ -155,13 +157,11 @@ function HiddenTurnBuffer({
 		{ includeUnexplained: toolCallFailureAnalysis === "strict" },
 	);
 	const inFlight = items.some(
-		(item) =>
-			item.type === "tool_call" &&
-			(item.status === "in_progress" || item.status === "pending"),
+		(item) => item.type === "tool_call" && isToolCallInFlight(item),
 	);
 	const label =
 		inFlight && items.length > 0
-			? "Working\u2026"
+			? hiddenBufferActiveLabel(items)
 			: hiddenTraceSummary(items);
 	const compactGroups = groupTraceContent(items, "compact");
 

@@ -16,7 +16,9 @@ import {
 	isCursorPlanPath,
 } from "../utils/cursor-plans";
 import {
+	extractSubagentDescriptors,
 	isSubagentToolCall,
+	isToolCallInFlight,
 	resolveToolCallTitle,
 } from "../services/tool-call-display";
 import {
@@ -79,9 +81,14 @@ export const ToolCallBlock = React.memo(function ToolCallBlock({
 		subagent,
 	});
 	const subagentTask = isSubagentToolCall(content);
-	const childInFlight = (nestedCalls ?? []).some(
-		(child) => child.status === "in_progress" || child.status === "pending",
+	const subagentDescriptors = useMemo(
+		() => (subagentTask ? extractSubagentDescriptors(rawInput) : []),
+		[subagentTask, rawInput],
 	);
+	const childInFlight = (nestedCalls ?? []).some((child) =>
+		isToolCallInFlight(child),
+	);
+	const inFlight = isToolCallInFlight(content);
 	const [nestedExpanded, setNestedExpanded] = useState(
 		status === "in_progress" || status === "pending" || childInFlight,
 	);
@@ -266,19 +273,29 @@ export const ToolCallBlock = React.memo(function ToolCallBlock({
 						{displayTitle}
 					</span>
 					{subagentTask && (
-						<span className="agent-client-message-tool-call-badge">
-							Subagent
+						<span
+							className={`agent-client-message-tool-call-badge${inFlight ? " agent-client-message-tool-call-badge-active" : ""}`}
+						>
+							{inFlight ? "Subagent · Working" : "Subagent"}
 						</span>
 					)}
-					{status !== "completed" && (
+					{(status !== "completed" || childInFlight) && (
 						<LucideIcon
-							name={toolCallStatusIcon(
-								status,
-								content,
-								toolCallFailureAnalysis,
-							)}
-							className={`agent-client-message-tool-call-status-icon agent-client-status-${aborted ? "aborted" : status}`}
-							aria-label={statusLabel}
+							name={
+								childInFlight && status === "completed"
+									? "loader"
+									: toolCallStatusIcon(
+											status,
+											content,
+											toolCallFailureAnalysis,
+										)
+							}
+							className={`agent-client-message-tool-call-status-icon agent-client-status-${aborted ? "aborted" : childInFlight && status === "completed" ? "in_progress" : status}`}
+							aria-label={
+								childInFlight && status === "completed"
+									? "Status: in progress"
+									: statusLabel
+							}
 						/>
 					)}
 					{foldDetails && (
@@ -296,6 +313,22 @@ export const ToolCallBlock = React.memo(function ToolCallBlock({
 					<div className="agent-client-message-tool-call-command">
 						<code>{commandText}</code>
 					</div>
+				)}
+				{showBody && subagentDescriptors.length > 1 && (
+					<ul className="agent-client-subagent-list">
+						{subagentDescriptors.map((sub, idx) => (
+							<li key={idx} className="agent-client-subagent-list-item">
+								<span className="agent-client-subagent-list-role">
+									{sub.role ?? sub.typeName ?? `Subagent ${idx + 1}`}
+								</span>
+								{sub.role && sub.typeName && (
+									<span className="agent-client-subagent-list-type">
+										{sub.typeName}
+									</span>
+								)}
+							</li>
+						))}
+					</ul>
 				)}
 				{locations &&
 					locations.length > 0 &&
