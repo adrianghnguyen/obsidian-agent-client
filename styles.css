@@ -1372,6 +1372,13 @@ If your plugin does not need CSS, delete this file.
 	line-height: 1.35;
 }
 
+.agent-client-elicitation-option input[type="radio"],
+.agent-client-elicitation-option input[type="checkbox"] {
+	accent-color: var(--interactive-accent);
+	flex-shrink: 0;
+	margin-top: 2px;
+}
+
 .agent-client-elicitation-option:hover {
 	border-color: var(--interactive-accent-hover);
 }
@@ -1422,6 +1429,18 @@ If your plugin does not need CSS, delete this file.
 .agent-client-elicitation-actions button {
 	padding: 4px 10px;
 	font-size: 12px;
+}
+
+.agent-client-elicitation-actions button.agent-client-elicitation-submit:not(:disabled) {
+	background-color: var(--interactive-accent);
+	color: var(--text-on-accent);
+	border-color: var(--interactive-accent);
+	font-weight: 600;
+}
+
+.agent-client-elicitation-actions button.agent-client-elicitation-submit:disabled {
+	opacity: 0.45;
+	cursor: not-allowed;
 }
 
 .agent-client-message-plan-entry {
