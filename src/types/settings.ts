@@ -6,6 +6,10 @@
 
 import type { CustomAgentSettings, PresetAgentUserSettings } from "./agent";
 import type { SavedSessionInfo } from "./session";
+import type {
+	CachedConfigOption,
+	PinnedModelDefault,
+} from "../services/pinned-model-defaults";
 import type { VoiceInputSettings } from "../voice-input/VoiceInputSettings";
 
 /**
@@ -163,6 +167,10 @@ export interface AgentClientPluginSettings {
 	lastUsedModes: Record<string, string>;
 	// Last used non-model/mode config options per agent (agentId → {optionId → value})
 	lastUsedConfigOptions: Record<string, Record<string, string>>;
+	// Pinned default model & effort/thought-level per agent (agentId → {model?, effort?})
+	pinnedModelDefaults: Record<string, PinnedModelDefault>;
+	// Cached last-advertised model & effort options per agent for Settings dropdowns
+	cachedConfigOptionChoices: Record<string, CachedConfigOption[]>;
 	// Floating chat settings
 	/**
 	 * How floating chat is entered from the UI:

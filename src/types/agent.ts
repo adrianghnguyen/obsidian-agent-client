@@ -73,6 +73,12 @@ export interface BaseAgentSettings {
 export interface PresetAgentUserSettings extends BaseAgentSettings {
 	/** Secret storage ID containing the agent's API key */
 	apiKeySecretId: string;
+	/**
+	 * Antigravity only: synced preference mirrored into
+	 * `~/.gemini/antigravity-acp/settings.json` as `useG1Credits` before spawn.
+	 * `undefined` leaves the local file untouched.
+	 */
+	useG1Credits?: boolean;
 }
 
 /**

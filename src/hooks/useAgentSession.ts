@@ -24,10 +24,12 @@ import {
 } from "../harnesses/cursor";
 import { openHarnessSession } from "../harnesses";
 import {
+	ANTIGRAVITY_PRESET_ID,
 	enrichAntigravityErrorInfo,
 	isAntigravityAgent,
 	mapAntigravityProcessError,
 	resolveAntigravityEndpoint,
+	syncAntigravityUseG1Credits,
 } from "../harnesses/antigravity";
 import { getLogger } from "../utils/logger";
 import {
@@ -50,6 +52,14 @@ import {
 	restoreSavedConfigOptions,
 	restoreLegacyConfig,
 } from "../services/session-state";
+import {
+	buildSessionModelRestorePlan,
+	cachedOptionsEqual,
+	extractCachedPinnableOptions,
+	isEffortConfigOption,
+	isModelConfigOption,
+	shouldUpdateLastUsedForOption,
+} from "../services/pinned-model-defaults";
 
 // ============================================================================
 // Types
@@ -273,6 +283,22 @@ export function useAgentSession(
 					effectiveCwd,
 				);
 
+				const useG1Credits =
+					agentId === ANTIGRAVITY_PRESET_ID
+						? settings.presetAgents[ANTIGRAVITY_PRESET_ID]
+								?.useG1Credits
+						: undefined;
+				if (typeof useG1Credits === "boolean") {
+					try {
+						await syncAntigravityUseG1Credits(useG1Credits);
+					} catch (syncError) {
+						getLogger().warn(
+							"[Antigravity] Failed to sync useG1Credits:",
+							syncError,
+						);
+					}
+				}
+
 				const initResult =
 					!agentClient.isInitialized() ||
 					agentClient.getCurrentAgentId() !== agentId
@@ -305,19 +331,42 @@ export function useAgentSession(
 				let finalConfigOptions = sessionResult.configOptions;
 
 				if (sessionResult.configOptions && sessionResult.sessionId) {
+					const cached = extractCachedPinnableOptions(
+						sessionResult.configOptions,
+					);
+					if (
+						cached.length > 0 &&
+						!cachedOptionsEqual(
+							settings.cachedConfigOptionChoices?.[agentId],
+							cached,
+						)
+					) {
+						void settingsAccess.updateSettings({
+							cachedConfigOptionChoices: {
+								...(settings.cachedConfigOptionChoices ?? {}),
+								[agentId]: cached,
+							},
+						});
+					}
+					const plan = buildSessionModelRestorePlan({
+						pinned: settings.pinnedModelDefaults?.[agentId],
+						lastUsedModel: settings.lastUsedModels[agentId],
+						lastUsedConfigOptions:
+							settings.lastUsedConfigOptions[agentId],
+					});
 					let configOptions = sessionResult.configOptions;
 					configOptions = await restoreSavedConfigOptions(
 						agentClient,
 						sessionResult.sessionId,
 						configOptions,
-						settings.lastUsedConfigOptions[agentId],
+						plan.configOptions,
 					);
 					configOptions = await tryRestoreConfigOption(
 						agentClient,
 						sessionResult.sessionId,
 						configOptions,
 						"model",
-						settings.lastUsedModels[agentId],
+						plan.model,
 					);
 					configOptions = await tryRestoreConfigOption(
 						agentClient,
@@ -472,19 +521,44 @@ export function useAgentSession(
 			let finalConfigOptions = configOptions;
 
 			if (configOptions && sessionId) {
+				const cached = extractCachedPinnableOptions(configOptions);
+				if (
+					cached.length > 0 &&
+					!cachedOptionsEqual(
+						settings.cachedConfigOptionChoices?.[agentId],
+						cached,
+					)
+				) {
+					void settingsAccess.updateSettings({
+						cachedConfigOptionChoices: {
+							...(settings.cachedConfigOptionChoices ?? {}),
+							[agentId]: cached,
+						},
+					});
+				}
+				const sessionMeta = settings.savedSessions?.find(
+					(item) => item.sessionId === sessionId,
+				);
+				const plan = buildSessionModelRestorePlan({
+					pinned: settings.pinnedModelDefaults?.[agentId],
+					lastUsedModel: settings.lastUsedModels[agentId],
+					lastUsedConfigOptions:
+						settings.lastUsedConfigOptions[agentId],
+					sessionMeta,
+				});
 				let restored = configOptions;
 				restored = await restoreSavedConfigOptions(
 					agentClient,
 					sessionId,
 					restored,
-					settings.lastUsedConfigOptions[agentId],
+					plan.configOptions,
 				);
 				restored = await tryRestoreConfigOption(
 					agentClient,
 					sessionId,
 					restored,
 					"model",
-					settings.lastUsedModels[agentId],
+					plan.model,
 				);
 				restored = await tryRestoreConfigOption(
 					agentClient,
@@ -598,36 +672,95 @@ export function useAgentSession(
 				);
 				if (changedOption && s.agentId) {
 					const currentSettings = settingsAccess.getSnapshot();
+					const pinned =
+						currentSettings.pinnedModelDefaults?.[s.agentId];
+					const allowLastUsed = shouldUpdateLastUsedForOption(
+						pinned,
+						changedOption,
+					);
+					const patch: Partial<typeof currentSettings> = {};
+
+					// Cache latest model/effort choices for Settings dropdowns
+					const cached = extractCachedPinnableOptions(updatedOptions);
+					if (
+						cached.length > 0 &&
+						!cachedOptionsEqual(
+							currentSettings.cachedConfigOptionChoices?.[
+								s.agentId
+							],
+							cached,
+						)
+					) {
+						patch.cachedConfigOptionChoices = {
+							...(currentSettings.cachedConfigOptionChoices ??
+								{}),
+							[s.agentId]: cached,
+						};
+					}
+
+					// Persist per-session override for resume when model/effort changes
+					if (
+						isModelConfigOption(changedOption) ||
+						isEffortConfigOption(changedOption)
+					) {
+						const idx = (
+							currentSettings.savedSessions ?? []
+						).findIndex((item) => item.sessionId === s.sessionId);
+						if (idx !== -1) {
+							const nextSaved = [
+								...currentSettings.savedSessions,
+							];
+							const existing = nextSaved[idx];
+							if (isModelConfigOption(changedOption)) {
+								nextSaved[idx] = {
+									...existing,
+									modelId: value,
+								};
+							} else {
+								nextSaved[idx] = {
+									...existing,
+									effortOptions: {
+										...(existing.effortOptions ?? {}),
+										[configId]: value,
+									},
+								};
+							}
+							patch.savedSessions = nextSaved;
+						}
+					}
+
 					if (changedOption.category === "model") {
-						void settingsAccess.updateSettings({
-							lastUsedModels: {
+						if (allowLastUsed) {
+							patch.lastUsedModels = {
 								...currentSettings.lastUsedModels,
 								[s.agentId]: value,
-							},
-						});
+							};
+						}
 					} else if (changedOption.category === "mode") {
-						void settingsAccess.updateSettings({
-							lastUsedModes: {
-								...currentSettings.lastUsedModes,
-								[s.agentId]: value,
-							},
-						});
+						patch.lastUsedModes = {
+							...currentSettings.lastUsedModes,
+							[s.agentId]: value,
+						};
 					} else if (
 						configId !== "__proto__" &&
 						configId !== "constructor"
 					) {
-						const allOptions =
-							currentSettings.lastUsedConfigOptions;
-						const agentOptions = allOptions[s.agentId] ?? {};
-						void settingsAccess.updateSettings({
-							lastUsedConfigOptions: {
+						if (allowLastUsed) {
+							const allOptions =
+								currentSettings.lastUsedConfigOptions;
+							const agentOptions = allOptions[s.agentId] ?? {};
+							patch.lastUsedConfigOptions = {
 								...allOptions,
 								[s.agentId]: {
 									...agentOptions,
 									[configId]: value,
 								},
-							},
-						});
+							};
+						}
+					}
+
+					if (Object.keys(patch).length > 0) {
+						void settingsAccess.updateSettings(patch);
 					}
 				}
 			} catch (error) {

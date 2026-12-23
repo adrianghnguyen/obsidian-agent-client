@@ -259,6 +259,12 @@ export interface InputAreaProps {
 	configOptions?: SessionConfigOption[];
 	/** Callback when a config option is changed */
 	onConfigOptionChange?: (configId: string, value: string) => void;
+	/** Whether the current harness supports pinning model/effort defaults */
+	canPinDefault?: boolean;
+	/** Whether the active session matches the harness's pinned default */
+	isDefaultPinned?: boolean;
+	/** Toggle pin/unpin of the current model & effort as harness default */
+	onTogglePinDefault?: () => void;
 	traceVerbosity: TraceVerbosity;
 	onTraceVerbosityChange: (value: TraceVerbosity) => void;
 	/** Context window usage (shown as percentage indicator) */
@@ -329,6 +335,9 @@ export function InputArea({
 	onModeChange,
 	configOptions,
 	onConfigOptionChange,
+	canPinDefault,
+	isDefaultPinned,
+	onTogglePinDefault,
 	traceVerbosity,
 	onTraceVerbosityChange,
 	usage,
@@ -1375,6 +1384,9 @@ export function InputArea({
 					onModeChange={onModeChange}
 					configOptions={configOptions}
 					onConfigOptionChange={onConfigOptionChange}
+					canPinDefault={canPinDefault}
+					isDefaultPinned={isDefaultPinned}
+					onTogglePinDefault={onTogglePinDefault}
 					traceVerbosity={traceVerbosity}
 					onTraceVerbosityChange={onTraceVerbosityChange}
 					usage={usage}

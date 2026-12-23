@@ -64,6 +64,8 @@ export const DEFAULT_SETTINGS: AgentClientPluginSettings = {
 	lastUsedModels: {},
 	lastUsedModes: {},
 	lastUsedConfigOptions: {},
+	pinnedModelDefaults: {},
+	cachedConfigOptionChoices: {},
 	floatingChatEntry: "off",
 	enableFloatingChatTabs: false,
 	floatingChatOneKeyToggle: true,
