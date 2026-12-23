@@ -75,7 +75,7 @@ describe("AcpTypeConverter.toInitializeResult", () => {
 				},
 			},
 			authMethods: [],
-		} as acp.InitializeResponse);
+		});
 
 		expect(result.agentCapabilities?.antigravitySystemPromptAppend).toBe(
 			true,
@@ -87,7 +87,7 @@ describe("AcpTypeConverter.toInitializeResult", () => {
 			protocolVersion: 1,
 			agentCapabilities: { loadSession: true },
 			authMethods: [],
-		} as acp.InitializeResponse);
+		});
 		expect(
 			absent.agentCapabilities?.antigravitySystemPromptAppend,
 		).toBeUndefined();
@@ -98,7 +98,7 @@ describe("AcpTypeConverter.toInitializeResult", () => {
 				_meta: { antigravity: { systemPrompt: { append: false } } },
 			},
 			authMethods: [],
-		} as acp.InitializeResponse);
+		});
 		expect(
 			notTrue.agentCapabilities?.antigravitySystemPromptAppend,
 		).toBeUndefined();
