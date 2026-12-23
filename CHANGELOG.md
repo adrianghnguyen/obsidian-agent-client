@@ -4,6 +4,20 @@ High-level overview of user-facing changes on this fork. Keep entries short — 
 
 ## [Unreleased]
 
+## 0.36.0
+
+Promote `0.36.0-beta.1` to stable.
+
+### Added
+
+- **Antigravity `invoke_subagent` detection and role titles** — Recognizes `Running invoke_subagent` / `rawInput.Subagents` batches, replaces generic titles with subagent roles (or batch counts like `6 subagents: … (+5 more)`), and shows an expandable role + type list in `ToolCallBlock`.
+- **`_meta.antigravity` subagent metadata parsing** — Extracts `parentToolUseId`, `subagent`, and `title` from `_meta.antigravity` alongside root and `_meta.claudeCode`.
+
+### Improved
+
+- **Subagent working indicators in Hidden & Compact** — Tracks in-flight status recursively across `nestedCalls`, displays `Subagent working: <Role>…` / `<N> subagents working…` (and `Ran <N> subagents` when finished) in Hidden mode, and shows `Subagent · Working` with loader icon in Compact/Full modes.
+- **Tool-call badge contrast** — Uses `oklch` foreground contrast on `.agent-client-message-tool-call-badge` so pale-accent themes like Everforest Light remain legible.
+
 ## 0.36.0-beta.1
 
 Detect Antigravity `invoke_subagent` calls (single and batched), display role titles and expandable subagent lists, and show explicit subagent working indicators in Hidden and Compact modes.
