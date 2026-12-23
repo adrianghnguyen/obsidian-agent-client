@@ -6,7 +6,18 @@ High-level overview of user-facing changes on this fork. Keep entries short — 
 
 ## 0.34.1
 
-Promote the `0.34.1-beta.1`–`0.34.1-beta.14` series to stable, including unified `agy acp` support, pinned default model & effort per harness, Antigravity `useG1Credits` toggle, native plans and interactive questions, live `user_message_chunk` echo filtering, blank-line separation for embedded context blocks, and Antigravity `systemPrompt.append` support.
+Promote the `0.34.1-beta.1`–`0.34.1-beta.14` series to stable.
+
+### Added
+
+- **Antigravity system prompt append** — Sends enabled `promptInjection` instructions via `_meta.antigravity.systemPrompt.append` on `session/new` when supported (keeping `session/load` replay and slash commands clean).
+- **Pinned default model & effort per harness** — Pin/unpin the current model and effort level from the chat toolbar or configure them in Settings, plus the Antigravity `useG1Credits` toggle.
+- **Unified `agy acp` CLI** — Switched Antigravity to `agy acp --process-per-session` and removed the legacy bridge fallback.
+- **Native plans and interactive questions** — Added `plan_update`/`plan_removed`, `elicitation/create`, and `cursor/ask_question` support.
+
+### Fixed
+
+- **Live `user_message_chunk` echo leak & block separation** — Drops live `user_message_chunk` echoes while a prompt is in flight and separates injected embedded-context text blocks with blank lines.
 
 ## 0.34.1-beta.14
 
