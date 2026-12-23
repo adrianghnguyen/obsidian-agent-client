@@ -289,6 +289,24 @@ function buildAutoMentionPrefix(
 }
 
 /**
+ * Ensure an injected text content block ends with a blank line so agents that
+ * concatenate consecutive text blocks without inserting separators (e.g.
+ * `agy acp`) do not glue instructions, context XML, and the user prompt
+ * together without whitespace. Non-text blocks (e.g. embedded resources) are
+ * returned unchanged so note contents stay byte-identical to disk.
+ */
+function withTrailingSeparator(block: PromptContent): PromptContent {
+	if (block.type !== "text" || block.text.length === 0) return block;
+	if (block.text.endsWith("\n\n")) return block;
+	return {
+		...block,
+		text: block.text.endsWith("\n")
+			? block.text + "\n"
+			: block.text + "\n\n",
+	};
+}
+
+/**
  * Build system prompt instruction strings for Obsidian-flavored Markdown.
  * Returns an array of instruction strings to inject.
  * Empty array if not first message or no instructions enabled.
@@ -552,14 +570,24 @@ async function preparePromptWithEmbeddedContext(
 
 	const messageText = autoMentionPrefix + input.message;
 
-	const agentContent: PromptContent[] = [
+	const injectedBlocks: PromptContent[] = [
 		...systemBlocks,
 		...resourceBlocks,
 		...mentionedLinkBlocks,
 		...autoMentionBlocks,
+	];
+	const userBlocks: PromptContent[] = [
 		...(messageText ? [{ type: "text" as const, text: messageText }] : []),
 		...(input.images || []),
 		...(input.resourceLinks || []),
+	];
+	const agentContent: PromptContent[] = [
+		...injectedBlocks.map((block, index) =>
+			userBlocks.length > 0 || index < injectedBlocks.length - 1
+				? withTrailingSeparator(block)
+				: block,
+		),
+		...userBlocks,
 	];
 
 	return {

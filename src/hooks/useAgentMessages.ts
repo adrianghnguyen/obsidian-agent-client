@@ -45,6 +45,7 @@ import {
 	findActiveElicitation,
 	findActivePermission,
 	selectOption,
+	shouldIgnoreSessionUpdate,
 } from "../services/message-state";
 import { findAgentSettings } from "../services/session-helpers";
 
@@ -246,7 +247,14 @@ export function useAgentMessages(
 
 	const enqueueUpdate = useCallback(
 		(update: SessionUpdate) => {
-			if (ignoreUpdatesRef.current) return;
+			if (
+				shouldIgnoreSessionUpdate(update, {
+					ignoreUpdates: ignoreUpdatesRef.current,
+					hasInflightPrompt: agentClient.getInflightPrompt() !== null,
+				})
+			) {
+				return;
+			}
 			pendingUpdatesRef.current.push(update);
 			// Elicitation requests/updates must surface immediately (and fire
 			// desktop notifications) even when the window is minimized/hidden
@@ -267,7 +275,7 @@ export function useAgentMessages(
 				}
 			}
 		},
-		[flushPendingUpdates],
+		[agentClient, flushPendingUpdates],
 	);
 
 	// Clean up on unmount
