@@ -4,6 +4,15 @@ High-level overview of user-facing changes on this fork. Keep entries short — 
 
 ## [Unreleased]
 
+## 0.34.1-beta.12
+
+Add pinned default model & effort per harness and the Antigravity `useG1Credits` toggle.
+
+### Added
+
+- **Pinned default model & effort per harness** — Added a compact pin icon toggle in the shared chat toolbar (floating and docked parity) to pin/unpin the current model and effort/thought level as a harness's default for new chats. Precedence on open/resume: session's own saved `modelId`/`effortOptions` → pinned default → `lastUsed*` fallback. Mid-chat overrides no longer overwrite pinned defaults or `lastUsed*`. Also added **Default model & effort** dropdowns (from cached advertised options) and a **Clear** button inside each harness card in Settings.
+- **Antigravity AI credit overages toggle** — Added a synced **Use AI credit overages** toggle under Antigravity settings that writes `useG1Credits` to `~/.gemini/antigravity-acp/settings.json`.
+
 ## 0.34.1-beta.11
 
 Switch Antigravity to the unified `agy acp --process-per-session` CLI and remove the legacy bridge fallback.
