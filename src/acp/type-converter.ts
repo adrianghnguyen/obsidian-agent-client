@@ -438,6 +438,11 @@ export class AcpTypeConverter {
 		const promptCaps = initResult.agentCapabilities?.promptCapabilities;
 		const mcpCaps = initResult.agentCapabilities?.mcpCapabilities;
 		const sessionCaps = initResult.agentCapabilities?.sessionCapabilities;
+		const agentMeta = initResult.agentCapabilities?._meta as
+			| { antigravity?: { systemPrompt?: { append?: unknown } } }
+			| undefined;
+		const antigravitySystemPromptAppend =
+			agentMeta?.antigravity?.systemPrompt?.append === true;
 
 		return {
 			protocolVersion: initResult.protocolVersion,
@@ -467,6 +472,9 @@ export class AcpTypeConverter {
 					audio: promptCaps?.audio ?? false,
 					embeddedContext: promptCaps?.embeddedContext ?? false,
 				},
+				...(antigravitySystemPromptAppend
+					? { antigravitySystemPromptAppend: true }
+					: {}),
 			},
 			agentInfo: initResult.agentInfo
 				? {

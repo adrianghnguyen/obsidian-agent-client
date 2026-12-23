@@ -741,6 +741,12 @@ export interface AgentCapabilities {
 
 	/** Prompt content type capabilities */
 	promptCapabilities?: PromptCapabilities;
+
+	/**
+	 * Whether the agent advertises support for appending session instructions
+	 * via `_meta.antigravity.systemPrompt.append` on `session/new`.
+	 */
+	antigravitySystemPromptAppend?: boolean;
 }
 
 // ============================================================================

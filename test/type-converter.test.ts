@@ -59,3 +59,48 @@ describe("AcpTypeConverter.toToolCallContent", () => {
 		expect(result).toBeUndefined();
 	});
 });
+
+describe("AcpTypeConverter.toInitializeResult", () => {
+	it("sets antigravitySystemPromptAppend when advertised as true", () => {
+		const result = AcpTypeConverter.toInitializeResult({
+			protocolVersion: 1,
+			agentCapabilities: {
+				loadSession: true,
+				_meta: {
+					antigravity: {
+						systemPrompt: {
+							append: true,
+						},
+					},
+				},
+			},
+			authMethods: [],
+		} as acp.InitializeResponse);
+
+		expect(result.agentCapabilities?.antigravitySystemPromptAppend).toBe(
+			true,
+		);
+	});
+
+	it("omits antigravitySystemPromptAppend when absent or not true", () => {
+		const absent = AcpTypeConverter.toInitializeResult({
+			protocolVersion: 1,
+			agentCapabilities: { loadSession: true },
+			authMethods: [],
+		} as acp.InitializeResponse);
+		expect(
+			absent.agentCapabilities?.antigravitySystemPromptAppend,
+		).toBeUndefined();
+
+		const notTrue = AcpTypeConverter.toInitializeResult({
+			protocolVersion: 1,
+			agentCapabilities: {
+				_meta: { antigravity: { systemPrompt: { append: false } } },
+			},
+			authMethods: [],
+		} as acp.InitializeResponse);
+		expect(
+			notTrue.agentCapabilities?.antigravitySystemPromptAppend,
+		).toBeUndefined();
+	});
+});
