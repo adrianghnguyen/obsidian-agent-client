@@ -248,9 +248,23 @@ export function useAgentMessages(
 		(update: SessionUpdate) => {
 			if (ignoreUpdatesRef.current) return;
 			pendingUpdatesRef.current.push(update);
+			// Elicitation requests/updates must surface immediately (and fire
+			// desktop notifications) even when the window is minimized/hidden
+			// and Chromium pauses requestAnimationFrame.
+			if (
+				update.type === "elicitation_request" ||
+				update.type === "elicitation_update"
+			) {
+				flushPendingUpdates();
+				return;
+			}
 			if (!flushScheduledRef.current) {
 				flushScheduledRef.current = true;
-				window.requestAnimationFrame(flushPendingUpdates);
+				if (document.hidden) {
+					window.setTimeout(flushPendingUpdates, 0);
+				} else {
+					window.requestAnimationFrame(flushPendingUpdates);
+				}
 			}
 		},
 		[flushPendingUpdates],
@@ -293,16 +307,17 @@ export function useAgentMessages(
 		// (cancelled or answered) are applied so `findActivePermission` stops
 		// returning the request. Active/pending permission updates are not
 		// replayed, so a cancel can never re-surface an active banner.
-		const permissionUpdates = queued.filter(
+		const terminalUpdates = queued.filter(
 			(u) =>
-				(u.type === "tool_call" || u.type === "tool_call_update") &&
-				(u.permissionRequest?.isCancelled === true ||
-					u.permissionRequest?.selectedOptionId !== undefined),
+				((u.type === "tool_call" || u.type === "tool_call_update") &&
+					(u.permissionRequest?.isCancelled === true ||
+						u.permissionRequest?.selectedOptionId !== undefined)) ||
+				(u.type === "elicitation_update" && u.response !== undefined),
 		);
-		if (permissionUpdates.length > 0) {
+		if (terminalUpdates.length > 0) {
 			setMessages((prev) => {
 				let result = prev;
-				for (const update of permissionUpdates) {
+				for (const update of terminalUpdates) {
 					result = applySingleUpdate(
 						result,
 						update,
