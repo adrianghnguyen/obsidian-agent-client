@@ -133,6 +133,109 @@ export interface PlanEntry {
 }
 
 /**
+ * Option for single-select or multi-select elicitation form fields.
+ */
+export interface ElicitationOption {
+	value: string;
+	label: string;
+}
+
+/**
+ * Form field descriptor for ACP `elicitation/create` (`mode: "form"`)
+ * and normalized vendor question requests (e.g. `cursor/ask_question`).
+ */
+export type ElicitationField =
+	| {
+			kind: "single_select";
+			name: string;
+			title?: string;
+			description?: string;
+			required: boolean;
+			options: ElicitationOption[];
+			defaultValue?: string;
+			otherFieldName?: string;
+			otherPlaceholder?: string;
+	  }
+	| {
+			kind: "multi_select";
+			name: string;
+			title?: string;
+			description?: string;
+			required: boolean;
+			options: ElicitationOption[];
+			defaultValue?: string[];
+			minItems?: number;
+			maxItems?: number;
+			otherFieldName?: string;
+			otherPlaceholder?: string;
+	  }
+	| {
+			kind: "string";
+			name: string;
+			title?: string;
+			description?: string;
+			required: boolean;
+			defaultValue?: string;
+			minLength?: number;
+			maxLength?: number;
+			pattern?: string;
+			format?: "email" | "uri" | "date" | "date-time";
+	  }
+	| {
+			kind: "number";
+			name: string;
+			title?: string;
+			description?: string;
+			required: boolean;
+			integer: boolean;
+			defaultValue?: number;
+			minimum?: number;
+			maximum?: number;
+	  }
+	| {
+			kind: "boolean";
+			name: string;
+			title?: string;
+			description?: string;
+			required: boolean;
+			defaultValue?: boolean;
+	  };
+
+export type ElicitationContentValue = string | number | boolean | string[];
+
+export type ElicitationResponse =
+	| {
+			action: "accept";
+			content: Record<string, ElicitationContentValue>;
+	  }
+	| {
+			action: "decline";
+	  }
+	| {
+			action: "cancel";
+	  };
+
+export interface ElicitationMessageContent {
+	type: "elicitation";
+	requestId: string;
+	toolCallId?: string;
+	message: string;
+	fields: ElicitationField[];
+	isActive?: boolean;
+	response?: ElicitationResponse;
+}
+
+/**
+ * Active elicitation request information.
+ * Derived from messages by scanning for unresolved elicitation with isActive.
+ */
+export interface ActiveElicitation {
+	requestId: string;
+	message: string;
+	fields: ElicitationField[];
+}
+
+/**
  * A tool call content block in a chat message.
  *
  * Nested Agent/Task (subagent) work is stored on the launching tool call
@@ -247,8 +350,13 @@ export type MessageContent =
 	| ToolCallMessageContent
 	| {
 			type: "plan";
-			entries: PlanEntry[];
+			planId?: string;
+			kind?: "items" | "markdown" | "file";
+			entries?: PlanEntry[];
+			markdown?: string;
+			uri?: string;
 	  }
+	| ElicitationMessageContent
 	| {
 			type: "permission_request";
 			toolCall: ToolCallInfo;

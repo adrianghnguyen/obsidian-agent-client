@@ -6,6 +6,7 @@
 import { describe, it, expect } from "vitest";
 import { AcpHandler } from "../../src/acp/acp-handler";
 import { PermissionManager } from "../../src/acp/permission-handler";
+import { ElicitationManager } from "../../src/acp/elicitation-handler";
 import { TerminalManager } from "../../src/acp/terminal-handler";
 import type AgentClientPlugin from "../../src/plugin";
 import { applySingleUpdate } from "../../src/services/message-state";
@@ -25,8 +26,13 @@ function wireHandler(sessionId: string): {
 		{ onSessionUpdate: () => {} },
 		false,
 	);
+	const elicitations = new ElicitationManager(
+		{ onSessionUpdate: () => {} },
+		() => sessionId,
+	);
 	const handler = new AcpHandler(
 		permissions,
+		elicitations,
 		new TerminalManager({} as AgentClientPlugin),
 		() => "/vault",
 		() => sessionId,

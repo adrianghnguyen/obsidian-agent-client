@@ -9,17 +9,20 @@ import type {
 	ListSessionsResult,
 	SessionResult,
 } from "../types/session";
-import type { PromptContent } from "../types/chat";
+import type { ElicitationResponse, PromptContent } from "../types/chat";
 import type { ProcessError } from "../types/errors";
 import { applyHarnessConnectionError } from "../harnesses";
 import { AcpTypeConverter } from "./type-converter";
 import { TerminalManager } from "./terminal-handler";
 import { PermissionManager } from "./permission-handler";
+import { ElicitationManager } from "./elicitation-handler";
 import { AcpHandler } from "./acp-handler";
 import {
 	parseCursorTaskParams,
 	parseCursorCreatePlanParams,
 	parseCursorAskQuestionParams,
+	cursorAskQuestionToFields,
+	cursorAskQuestionOutcome,
 	cursorTaskToToolCall,
 	cursorCreatePlanToToolCall,
 	cursorCompletedOutcome,
@@ -100,6 +103,7 @@ export class AcpClient {
 	// Delegates
 	private terminalManager: TerminalManager;
 	private permissionManager: PermissionManager;
+	private elicitationManager: ElicitationManager;
 	private handler: AcpHandler;
 
 	// Prompt state (reset per sendPrompt)
@@ -121,10 +125,18 @@ export class AcpClient {
 			},
 			false, // autoAllow — updated in initialize()
 		);
+		this.elicitationManager = new ElicitationManager(
+			{
+				onSessionUpdate: (update) =>
+					this.handler.emitSessionUpdate(update),
+			},
+			() => this.currentSessionId,
+		);
 
 		// Initialize protocol handler
 		this.handler = new AcpHandler(
 			this.permissionManager,
+			this.elicitationManager,
 			this.terminalManager,
 			() => this.currentConfig?.workingDirectory ?? "",
 			() => this.currentSessionId,
@@ -452,6 +464,9 @@ export class AcpClient {
 			.onRequest("session/request_permission", (ctx) =>
 				this.handler.requestPermission(ctx.params),
 			)
+			.onRequest("elicitation/create", (ctx) =>
+				this.handler.createElicitation(ctx.params),
+			)
 			.onRequest("fs/read_text_file", (ctx) =>
 				this.handler.readTextFile(ctx.params),
 			)
@@ -501,12 +516,29 @@ export class AcpClient {
 			.onRequest(
 				"cursor/ask_question",
 				parseCursorAskQuestionParams,
-				(_ctx) => {
-					this.logger.log(
-						"[AcpClient] cursor/ask_question skipped (no question UI)",
-					);
-					return cursorSkippedOutcome(
-						"This client does not present multiple-choice questions yet",
+				async (ctx) => {
+					const sessionId = this.currentSessionId;
+					const converted = cursorAskQuestionToFields(ctx.params);
+					if (!sessionId || !converted) {
+						this.logger.log(
+							"[AcpClient] cursor/ask_question skipped (no active session or unparseable question)",
+							ctx.params,
+						);
+						return cursorSkippedOutcome(
+							"Could not present this question payload",
+						);
+					}
+					const response =
+						await this.elicitationManager.requestCustom({
+							sessionId,
+							toolCallId: ctx.params.toolCallId,
+							message: converted.message,
+							fields: converted.fields,
+						});
+					return cursorAskQuestionOutcome(
+						ctx.params,
+						converted.fields,
+						response,
 					);
 				},
 			);
@@ -525,6 +557,10 @@ export class AcpClient {
 							writeTextFile: false,
 						},
 						terminal: true,
+						plan: {},
+						elicitation: {
+							form: {},
+						},
 						// Opt in so Claude Code forwards nested Agent/Task
 						// transcripts (parentToolUseId / subagent in _meta).
 						// Do NOT advertise native subagent sessions — those
@@ -931,6 +967,25 @@ export class AcpClient {
 		return Promise.resolve();
 	}
 
+	/**
+	 * Respond to an elicitation / interactive question request from the agent.
+	 */
+	respondToElicitation(
+		requestId: string,
+		response: ElicitationResponse,
+	): Promise<void> {
+		this.requireConnection();
+
+		this.logger.log(
+			"[AcpClient] Responding to elicitation request:",
+			requestId,
+			"action:",
+			response.action,
+		);
+		this.elicitationManager.respond(requestId, response);
+		return Promise.resolve();
+	}
+
 	// Helper methods
 
 	/**
@@ -996,6 +1051,7 @@ export class AcpClient {
 
 	private cancelAllOperations(): void {
 		this.permissionManager.cancelAll();
+		this.elicitationManager.cancelAll();
 		this.terminalManager.killAllTerminals();
 	}
 

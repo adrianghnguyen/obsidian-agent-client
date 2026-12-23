@@ -7,9 +7,11 @@
  */
 
 import type {
-	ChatMessage,
-	MessageContent,
+	ActiveElicitation,
 	ActivePermission,
+	ChatMessage,
+	ElicitationMessageContent,
+	MessageContent,
 	PermissionOption,
 	ToolCallMessageContent,
 	ToolCallContent,
@@ -443,6 +445,178 @@ export function rebuildToolCallIndex(
 }
 
 /**
+ * Replace an unnamed v1 `plan` block in the last assistant message,
+ * or append one if none exists. Preserves named (`planId`) plan blocks.
+ */
+function applyLegacyPlanUpdate(
+	prev: ChatMessage[],
+	entries: Extract<MessageContent, { type: "plan" }>["entries"],
+): ChatMessage[] {
+	const block: MessageContent = {
+		type: "plan",
+		entries,
+	};
+	if (prev.length === 0 || prev[prev.length - 1].role !== "assistant") {
+		return applyUpdateLastMessage(prev, block);
+	}
+	const lastMessage = prev[prev.length - 1];
+	const existingIdx = lastMessage.content.findIndex(
+		(c) => c.type === "plan" && c.planId === undefined,
+	);
+	if (existingIdx >= 0) {
+		const updatedContent = [...lastMessage.content];
+		updatedContent[existingIdx] = block;
+		return [...prev.slice(0, -1), { ...lastMessage, content: updatedContent }];
+	}
+	return [
+		...prev.slice(0, -1),
+		{ ...lastMessage, content: [...lastMessage.content, block] },
+	];
+}
+
+/**
+ * Update a `plan_update` block in place by `planId` across the transcript,
+ * or append to the last assistant message when first seen.
+ */
+function applyPlanUpdateById(
+	prev: ChatMessage[],
+	planId: string,
+	plan: Extract<SessionUpdate, { type: "plan_update" }>["plan"],
+): ChatMessage[] {
+	const block: MessageContent =
+		plan.kind === "items"
+			? { type: "plan", planId, kind: "items", entries: plan.entries }
+			: plan.kind === "markdown"
+				? {
+						type: "plan",
+						planId,
+						kind: "markdown",
+						markdown: plan.content,
+					}
+				: { type: "plan", planId, kind: "file", uri: plan.uri };
+
+	for (let i = prev.length - 1; i >= 0; i--) {
+		const msg = prev[i];
+		const blockIdx = msg.content.findIndex(
+			(c) => c.type === "plan" && c.planId === planId,
+		);
+		if (blockIdx >= 0) {
+			const updatedContent = [...msg.content];
+			updatedContent[blockIdx] = block;
+			const next = [...prev];
+			next[i] = { ...msg, content: updatedContent };
+			return next;
+		}
+	}
+
+	if (prev.length === 0 || prev[prev.length - 1].role !== "assistant") {
+		return [
+			...prev,
+			{
+				id: crypto.randomUUID(),
+				role: "assistant",
+				content: [block],
+				timestamp: new Date(),
+			},
+		];
+	}
+
+	const lastMessage = prev[prev.length - 1];
+	return [
+		...prev.slice(0, -1),
+		{ ...lastMessage, content: [...lastMessage.content, block] },
+	];
+}
+
+/**
+ * Remove any `plan` block matching `planId` across the transcript.
+ * Drops an assistant message if removing the plan leaves it empty.
+ */
+function applyPlanRemoved(prev: ChatMessage[], planId: string): ChatMessage[] {
+	let changed = false;
+	const next: ChatMessage[] = [];
+	for (const msg of prev) {
+		const filtered = msg.content.filter(
+			(c) => !(c.type === "plan" && c.planId === planId),
+		);
+		if (filtered.length !== msg.content.length) {
+			changed = true;
+			if (filtered.length > 0) {
+				next.push({ ...msg, content: filtered });
+			}
+		} else {
+			next.push(msg);
+		}
+	}
+	return changed ? next : prev;
+}
+
+/**
+ * Append an elicitation question block to the last assistant message,
+ * or create a new assistant message when needed.
+ */
+function applyElicitationRequest(
+	prev: ChatMessage[],
+	block: ElicitationMessageContent,
+): ChatMessage[] {
+	if (prev.length === 0 || prev[prev.length - 1].role !== "assistant") {
+		return [
+			...prev,
+			{
+				id: crypto.randomUUID(),
+				role: "assistant",
+				content: [block],
+				timestamp: new Date(),
+			},
+		];
+	}
+	const lastMessage = prev[prev.length - 1];
+	const existingIdx = lastMessage.content.findIndex(
+		(c) => c.type === "elicitation" && c.requestId === block.requestId,
+	);
+	if (existingIdx >= 0) {
+		const updatedContent = [...lastMessage.content];
+		updatedContent[existingIdx] = block;
+		return [...prev.slice(0, -1), { ...lastMessage, content: updatedContent }];
+	}
+	return [
+		...prev.slice(0, -1),
+		{ ...lastMessage, content: [...lastMessage.content, block] },
+	];
+}
+
+/**
+ * Update an existing elicitation block's active state and/or response.
+ */
+function applyElicitationUpdate(
+	prev: ChatMessage[],
+	update: Extract<SessionUpdate, { type: "elicitation_update" }>,
+): ChatMessage[] {
+	for (let i = prev.length - 1; i >= 0; i--) {
+		const msg = prev[i];
+		const idx = msg.content.findIndex(
+			(c) => c.type === "elicitation" && c.requestId === update.requestId,
+		);
+		if (idx >= 0) {
+			const existing = msg.content[idx] as ElicitationMessageContent;
+			const updatedContent = [...msg.content];
+			updatedContent[idx] = {
+				...existing,
+				isActive: update.isActive,
+				response:
+					update.response !== undefined
+						? update.response
+						: existing.response,
+			};
+			const next = [...prev];
+			next[i] = { ...msg, content: updatedContent };
+			return next;
+		}
+	}
+	return prev;
+}
+
+/**
  * Apply a single session update to the messages array.
  * Returns the same array reference if no change (session-level updates).
  */
@@ -508,10 +682,22 @@ export function applySingleUpdate(
 				toolCallIndex,
 			);
 		case "plan":
-			return applyUpdateLastMessage(prev, {
-				type: "plan",
-				entries: update.entries,
+			return applyLegacyPlanUpdate(prev, update.entries);
+		case "plan_update":
+			return applyPlanUpdateById(prev, update.planId, update.plan);
+		case "plan_removed":
+			return applyPlanRemoved(prev, update.planId);
+		case "elicitation_request":
+			return applyElicitationRequest(prev, {
+				type: "elicitation",
+				requestId: update.requestId,
+				toolCallId: update.toolCallId,
+				message: update.message,
+				fields: update.fields,
+				isActive: update.isActive,
 			});
+		case "elicitation_update":
+			return applyElicitationUpdate(prev, update);
 		default:
 			return prev;
 	}
@@ -520,6 +706,30 @@ export function applySingleUpdate(
 // ============================================================================
 // Permission Helper Functions
 // ============================================================================
+
+/**
+ * Find the active elicitation (interactive question) request from messages.
+ */
+export function findActiveElicitation(
+	messages: ChatMessage[],
+): ActiveElicitation | null {
+	for (const message of messages) {
+		for (const content of message.content) {
+			if (
+				content.type === "elicitation" &&
+				content.isActive &&
+				!content.response
+			) {
+				return {
+					requestId: content.requestId,
+					message: content.message,
+					fields: content.fields,
+				};
+			}
+		}
+	}
+	return null;
+}
 
 /**
  * Find the active permission request from messages.

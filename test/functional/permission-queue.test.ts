@@ -7,6 +7,7 @@ import { describe, it, expect } from "vitest";
 import type * as acp from "@agentclientprotocol/sdk";
 import { AcpHandler } from "../../src/acp/acp-handler";
 import { PermissionManager } from "../../src/acp/permission-handler";
+import { ElicitationManager } from "../../src/acp/elicitation-handler";
 import { TerminalManager } from "../../src/acp/terminal-handler";
 import type AgentClientPlugin from "../../src/plugin";
 import { canFlushComposerSend } from "../../src/services/composer-send-queue";
@@ -63,8 +64,17 @@ function wire(autoAllow: boolean): {
 		},
 		autoAllow,
 	);
+	const elicitations = new ElicitationManager(
+		{
+			onSessionUpdate: (update: SessionUpdate) => {
+				bridge.emit(update);
+			},
+		},
+		() => sessionId,
+	);
 	const handler = new AcpHandler(
 		permissions,
+		elicitations,
 		new TerminalManager({} as AgentClientPlugin),
 		() => "/vault",
 		() => sessionId,

@@ -1186,12 +1186,242 @@ If your plugin does not need CSS, delete this file.
 }
 
 .agent-client-message-plan-title {
+	display: flex;
+	align-items: center;
+	gap: 6px;
 	font-weight: bold;
 	margin-bottom: 4px;
 	user-select: text;
 	overflow-wrap: break-word;
 	word-wrap: break-word;
 	word-break: break-word;
+}
+
+.agent-client-message-plan-progress {
+	margin-left: auto;
+	font-size: 11px;
+	font-weight: normal;
+	color: var(--text-muted);
+}
+
+.agent-client-message-plan-markdown-body {
+	margin-top: 4px;
+}
+
+.agent-client-message-plan-file-link,
+.agent-client-message-plan-file-path {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	max-width: 100%;
+	padding: 4px 8px;
+	margin-top: 2px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 4px;
+	background: var(--background-secondary);
+	color: var(--text-normal);
+	font-size: 12px;
+	overflow-wrap: anywhere;
+}
+
+.agent-client-message-plan-file-link {
+	cursor: pointer;
+}
+
+.agent-client-message-plan-file-link:hover {
+	background: var(--background-modifier-hover);
+	border-color: var(--interactive-accent);
+}
+
+.agent-client-message-plan-file-icon svg {
+	width: 14px;
+	height: 14px;
+}
+
+/* Interactive Questions / ACP Elicitation */
+.agent-client-elicitation {
+	padding: 10px 12px;
+	margin: 6px 0;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 6px;
+	background: var(--background-secondary);
+	font-size: 13px;
+	max-width: 100%;
+	overflow-wrap: break-word;
+}
+
+.agent-client-elicitation-active {
+	border-color: var(--interactive-accent);
+	box-shadow: 0 0 0 1px
+		color-mix(in srgb, var(--interactive-accent) 25%, transparent);
+}
+
+.agent-client-elicitation-resolved {
+	padding: 8px 10px;
+	font-size: 12px;
+}
+
+.agent-client-elicitation-queued {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	color: var(--text-muted);
+	font-size: 12px;
+}
+
+.agent-client-elicitation-header,
+.agent-client-elicitation-summary-header {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	font-weight: 600;
+	color: var(--text-normal);
+}
+
+.agent-client-elicitation-header {
+	margin-bottom: 8px;
+}
+
+.agent-client-elicitation-icon svg {
+	width: 14px;
+	height: 14px;
+	flex-shrink: 0;
+}
+
+.agent-client-elicitation-status-badge {
+	margin-left: auto;
+	padding: 1px 6px;
+	border-radius: 10px;
+	background: var(--background-modifier-border);
+	color: var(--text-muted);
+	font-size: 11px;
+	font-weight: normal;
+}
+
+.agent-client-elicitation-summary-list {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	margin-top: 6px;
+}
+
+.agent-client-elicitation-summary-row {
+	display: flex;
+	flex-direction: column;
+	gap: 1px;
+	padding-left: 8px;
+	border-left: 2px solid var(--background-modifier-border);
+}
+
+.agent-client-elicitation-summary-label {
+	color: var(--text-muted);
+	font-size: 11px;
+}
+
+.agent-client-elicitation-summary-answer {
+	color: var(--text-normal);
+	user-select: text;
+}
+
+.agent-client-elicitation-fields {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+
+.agent-client-elicitation-field {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+
+.agent-client-elicitation-field-label {
+	font-weight: 600;
+	color: var(--text-normal);
+	line-height: 1.35;
+	user-select: text;
+}
+
+.agent-client-elicitation-required {
+	color: var(--text-error);
+	margin-left: 3px;
+}
+
+.agent-client-elicitation-field-desc {
+	font-size: 12px;
+	color: var(--text-muted);
+	user-select: text;
+}
+
+.agent-client-elicitation-options {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	margin-top: 2px;
+}
+
+.agent-client-elicitation-option {
+	display: flex;
+	align-items: flex-start;
+	gap: 8px;
+	padding: 6px 8px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 5px;
+	background: var(--background-primary);
+	cursor: pointer;
+	line-height: 1.35;
+}
+
+.agent-client-elicitation-option:hover {
+	border-color: var(--interactive-accent-hover);
+}
+
+.agent-client-elicitation-option-selected {
+	border-color: var(--interactive-accent);
+	background: color-mix(in srgb, var(--interactive-accent) 10%, var(--background-primary));
+}
+
+.agent-client-elicitation-option-other {
+	flex-direction: column;
+	align-items: stretch;
+	gap: 6px;
+}
+
+.agent-client-elicitation-other-label {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	cursor: pointer;
+}
+
+.agent-client-elicitation-other-input,
+.agent-client-elicitation-text-input,
+.agent-client-elicitation-number-input {
+	width: 100%;
+	padding: 5px 8px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 4px;
+	background: var(--background-primary);
+	color: var(--text-normal);
+	font-size: 12px;
+}
+
+.agent-client-elicitation-error {
+	font-size: 11px;
+	color: var(--text-error);
+}
+
+.agent-client-elicitation-actions {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin-top: 10px;
+}
+
+.agent-client-elicitation-actions button {
+	padding: 4px 10px;
+	font-size: 12px;
 }
 
 .agent-client-message-plan-entry {

@@ -759,6 +759,7 @@ export const ChatPanel = React.memo(function ChatPanel({
 			isRestoringSession: sessionHistory.loading || forkSeeding,
 			sessionState: session.state,
 			hasActivePermission: agent.hasActivePermission,
+			hasActiveElicitation: agent.hasActiveElicitation,
 		}),
 		[
 			isSessionReady,
@@ -767,6 +768,7 @@ export const ChatPanel = React.memo(function ChatPanel({
 			forkSeeding,
 			session.state,
 			agent.hasActivePermission,
+			agent.hasActiveElicitation,
 		],
 	);
 
@@ -1704,6 +1706,7 @@ export const ChatPanel = React.memo(function ChatPanel({
 		session.sessionId,
 		isSending,
 		agent.hasActivePermission,
+		agent.hasActiveElicitation,
 		sessionHistory.loading,
 		hasMessages,
 	]);
@@ -1728,9 +1731,10 @@ export const ChatPanel = React.memo(function ChatPanel({
 	}, [sessionTitle]);
 
 	// ============================================================
-	// Effects - System Notification on Permission Request
+	// Effects - System Notification on Permission / Question Request
 	// ============================================================
 	const prevHasActivePermissionRef = useRef<boolean>(false);
+	const prevHasActiveElicitationRef = useRef<boolean>(false);
 
 	useEffect(() => {
 		const wasActive = prevHasActivePermissionRef.current;
@@ -1749,6 +1753,26 @@ export const ChatPanel = React.memo(function ChatPanel({
 		}
 	}, [
 		agent.hasActivePermission,
+		settings.enableSystemNotifications,
+		activeAgentLabel,
+	]);
+
+	useEffect(() => {
+		const wasActive = prevHasActiveElicitationRef.current;
+		prevHasActiveElicitationRef.current = agent.hasActiveElicitation;
+
+		if (
+			!wasActive &&
+			agent.hasActiveElicitation &&
+			settings.enableSystemNotifications &&
+			!activeDocument.hasFocus()
+		) {
+			new Notification("Agent Client", {
+				body: `${activeAgentLabel} has a question.`,
+			});
+		}
+	}, [
+		agent.hasActiveElicitation,
 		settings.enableSystemNotifications,
 		activeAgentLabel,
 	]);
@@ -2063,6 +2087,7 @@ export const ChatPanel = React.memo(function ChatPanel({
 	const sessionStateRef = useRef(session.state);
 	const sessionIdRef = useRef(session.sessionId);
 	const hasActivePermissionRef = useRef(agent.hasActivePermission);
+	const hasActiveElicitationRef = useRef(agent.hasActiveElicitation);
 	const sessionHistoryLoadingRef = useRef(sessionHistory.loading);
 	const handleOpenHistoryRef = useRef(handleOpenHistory);
 	inputValueRef.current = inputValue;
@@ -2071,6 +2096,7 @@ export const ChatPanel = React.memo(function ChatPanel({
 	sessionStateRef.current = session.state;
 	sessionIdRef.current = session.sessionId;
 	hasActivePermissionRef.current = agent.hasActivePermission;
+	hasActiveElicitationRef.current = agent.hasActiveElicitation;
 	sessionHistoryLoadingRef.current = sessionHistory.loading;
 	handleOpenHistoryRef.current = handleOpenHistory;
 
@@ -2081,7 +2107,11 @@ export const ChatPanel = React.memo(function ChatPanel({
 				const state = sessionStateRef.current;
 				if (state === "error") return "error";
 				if (state === "disconnected") return "disconnected";
-				if (hasActivePermissionRef.current) return "permission";
+				if (
+					hasActivePermissionRef.current ||
+					hasActiveElicitationRef.current
+				)
+					return "permission";
 				if (isSendingRef.current || sessionHistoryLoadingRef.current)
 					return "busy";
 				if (state === "ready") return "ready";
@@ -2092,6 +2122,7 @@ export const ChatPanel = React.memo(function ChatPanel({
 				messagesRef.current.length > 0 &&
 				!isSendingRef.current &&
 				!hasActivePermissionRef.current &&
+				!hasActiveElicitationRef.current &&
 				!sessionHistoryLoadingRef.current,
 			getSessionTitle: () =>
 				computeSessionTitle(
@@ -2284,7 +2315,9 @@ export const ChatPanel = React.memo(function ChatPanel({
 				handleStreamResponsesDownwardsToggle
 			}
 			onApprovePermission={agent.approvePermission}
+			onRespondElicitation={agent.respondToElicitation}
 			hasActivePermission={agent.hasActivePermission}
+			hasActiveElicitation={agent.hasActiveElicitation}
 			onForkFromMessage={(messageId) => {
 				void handleForkFromMessage(messageId);
 			}}
@@ -2299,6 +2332,7 @@ export const ChatPanel = React.memo(function ChatPanel({
 			sessionState={session.state}
 			bootStartedAtMs={session.createdAt.getTime()}
 			hasActivePermission={agent.hasActivePermission}
+			hasActiveElicitation={agent.hasActiveElicitation}
 			agentLabel={activeAgentLabel}
 			availableCommands={availableCommands}
 			chatVariant={variant}

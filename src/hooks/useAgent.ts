@@ -28,7 +28,12 @@ export type { AgentDisplayInfo } from "../services/session-helpers";
 // Types
 // ============================================================================
 
-import type { ChatMessage, ActivePermission } from "../types/chat";
+import type {
+	ActiveElicitation,
+	ChatMessage,
+	ActivePermission,
+	ElicitationResponse,
+} from "../types/chat";
 import type {
 	ChatSession,
 	SessionModeState,
@@ -105,6 +110,14 @@ export interface UseAgentReturn {
 	approvePermission: (requestId: string, optionId: string) => Promise<void>;
 	approveActivePermission: () => Promise<boolean>;
 	rejectActivePermission: () => Promise<boolean>;
+
+	// Elicitation / interactive questions
+	activeElicitation: ActiveElicitation | null;
+	hasActiveElicitation: boolean;
+	respondToElicitation: (
+		requestId: string,
+		response: ElicitationResponse,
+	) => Promise<void>;
 }
 
 // ============================================================================
@@ -246,6 +259,11 @@ export function useAgent(
 			approvePermission: agentMessages.approvePermission,
 			approveActivePermission: agentMessages.approveActivePermission,
 			rejectActivePermission: agentMessages.rejectActivePermission,
+
+			// Elicitation / interactive questions
+			activeElicitation: agentMessages.activeElicitation,
+			hasActiveElicitation: agentMessages.hasActiveElicitation,
+			respondToElicitation: agentMessages.respondToElicitation,
 		}),
 		[
 			agentSession.session,
@@ -275,6 +293,9 @@ export function useAgent(
 			agentMessages.approvePermission,
 			agentMessages.approveActivePermission,
 			agentMessages.rejectActivePermission,
+			agentMessages.activeElicitation,
+			agentMessages.hasActiveElicitation,
+			agentMessages.respondToElicitation,
 		],
 	);
 }

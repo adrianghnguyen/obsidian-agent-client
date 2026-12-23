@@ -3,6 +3,7 @@ const { useState, useEffect } = React;
 import { setIcon } from "obsidian";
 import type {
 	ChatMessage,
+	ElicitationResponse,
 	MessageContent,
 	ToolCallMessageContent,
 } from "../types/chat";
@@ -26,6 +27,7 @@ import { MarkdownRenderer } from "./shared/MarkdownRenderer";
 import { TerminalBlock } from "./TerminalBlock";
 import { ToolCallBlock } from "./ToolCallBlock";
 import { PlanBlock } from "./PlanBlock";
+import { ElicitationBlock } from "./ElicitationBlock";
 import { LucideIcon } from "./shared/IconButton";
 import { CopyButton } from "./shared/CopyButton";
 import { JumpToTopButton } from "./shared/JumpToTopButton";
@@ -199,6 +201,11 @@ interface ContentBlockProps {
 		requestId: string,
 		optionId: string,
 	) => Promise<void>;
+	/** Callback to respond to an elicitation / interactive question */
+	onRespondElicitation?: (
+		requestId: string,
+		response: ElicitationResponse,
+	) => Promise<void>;
 }
 
 function ContentBlock({
@@ -210,6 +217,7 @@ function ContentBlock({
 	traceVerbosity,
 	toolCallFailureAnalysis,
 	onApprovePermission,
+	onRespondElicitation,
 }: ContentBlockProps) {
 	switch (content.type) {
 		case "text":
@@ -257,6 +265,15 @@ function ContentBlock({
 
 		case "plan":
 			return <PlanBlock content={content} plugin={plugin} />;
+
+		case "elicitation":
+			return (
+				<ElicitationBlock
+					content={content}
+					plugin={plugin}
+					onRespondElicitation={onRespondElicitation}
+				/>
+			);
 
 		case "terminal":
 			return (
@@ -340,6 +357,11 @@ export interface MessageBubbleProps {
 	onApprovePermission?: (
 		requestId: string,
 		optionId: string,
+	) => Promise<void>;
+	/** Callback to respond to an elicitation / interactive question */
+	onRespondElicitation?: (
+		requestId: string,
+		response: ElicitationResponse,
 	) => Promise<void>;
 	/** Fork this message into a sibling chat. */
 	onFork?: (messageId: string) => void;
@@ -591,6 +613,7 @@ export const MessageBubble = React.memo(function MessageBubble({
 	toolCallFailureAnalysis,
 	showLinkedNotesOnAssistantMessages,
 	onApprovePermission,
+	onRespondElicitation,
 	onFork,
 	forkDisabled,
 }: MessageBubbleProps) {
@@ -696,6 +719,7 @@ export const MessageBubble = React.memo(function MessageBubble({
 							traceVerbosity={traceVerbosity}
 							toolCallFailureAnalysis={toolCallFailureAnalysis}
 							onApprovePermission={onApprovePermission}
+							onRespondElicitation={onRespondElicitation}
 						/>
 					</div>
 				);
