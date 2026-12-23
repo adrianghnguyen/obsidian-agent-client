@@ -4,6 +4,15 @@ High-level overview of user-facing changes on this fork. Keep entries short — 
 
 ## [Unreleased]
 
+## 0.34.1-beta.9
+
+Add native ACP plans (`plan_update`, `plan_removed`) and interactive questions (`elicitation/create` + `cursor/ask_question`) across all supported harnesses.
+
+### Added
+
+- **Native interactive questions** — Opts into ACP form-mode elicitation (`elicitation: { form: {} }`) and upgrades `cursor/ask_question` to share the same inline question card in both docked and floating chat views. Supports single-select, multi-select, free-text `"Other"` write-in (`_other` / `_custom`), string, number, integer, and boolean fields, with FIFO queueing, composer blocking while awaiting an answer, desktop notifications, and Markdown export. Questions are never auto-approved when auto-allow permissions is enabled.
+- **Native ACP plan updates** — Opts into `plan_update` and `plan_removed` (`plan: {}`), updating plans in place across turns and rendering `items` (with progress count), `markdown`, and clickable `file` plans.
+
 ## 0.34.1-beta.8
 
 Fix high idle CPU and memory usage in floating tabbed chat views.
