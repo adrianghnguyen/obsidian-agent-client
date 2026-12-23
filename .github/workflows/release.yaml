@@ -38,12 +38,16 @@ jobs:
                   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
               run: |
                   tag="${GITHUB_REF#refs/tags/}"
+                  if gh release view "$tag" >/dev/null 2>&1; then
+                    echo "Release $tag already exists — skipping."
+                    exit 0
+                  fi
 
-                  prerelease_flag=""
+                  extra_flags="--latest"
                   case "$tag" in
-                    *-beta.*|*-rc.*|*-alpha.*) prerelease_flag="--prerelease" ;;
+                    *-beta.*|*-rc.*|*-alpha.*) extra_flags="--prerelease" ;;
                   esac
                   gh release create "$tag" \
                     --title="$tag" \
-                    $prerelease_flag \
+                    $extra_flags \
                     main.js manifest.json styles.css
