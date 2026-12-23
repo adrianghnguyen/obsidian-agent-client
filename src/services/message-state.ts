@@ -617,6 +617,33 @@ function applyElicitationUpdate(
 }
 
 /**
+ * Decide whether an incoming session update should be ignored by the live
+ * message transcript.
+ *
+ * - Ignores all updates while `ignoreUpdates` is enabled (e.g. during
+ *   `session/load` when a local transcript is being restored).
+ * - Ignores `user_message_chunk` while a prompt is in flight: `sendMessage`
+ *   already appended the clean user message before calling `session/prompt`,
+ *   so live `user_message_chunk` notifications (emitted by agents like
+ *   `agy acp`) are echoes of the prompt blocks (including injected system
+ *   instructions and auto-mention context). Outside an in-flight prompt,
+ *   `user_message_chunk` remains enabled for `session/load` history replay.
+ */
+export function shouldIgnoreSessionUpdate(
+	update: SessionUpdate,
+	options: {
+		ignoreUpdates: boolean;
+		hasInflightPrompt: boolean;
+	},
+): boolean {
+	if (options.ignoreUpdates) return true;
+	if (update.type === "user_message_chunk" && options.hasInflightPrompt) {
+		return true;
+	}
+	return false;
+}
+
+/**
  * Apply a single session update to the messages array.
  * Returns the same array reference if no change (session-level updates).
  */

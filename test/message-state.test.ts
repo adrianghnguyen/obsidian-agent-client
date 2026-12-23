@@ -4,6 +4,7 @@ import {
 	applyUpsertToolCall,
 	findActivePermission,
 	rebuildToolCallIndex,
+	shouldIgnoreSessionUpdate,
 } from "../src/services/message-state";
 import type { ChatMessage, ToolCallMessageContent } from "../src/types/chat";
 import type { SessionUpdate } from "../src/types/session";
@@ -209,5 +210,59 @@ describe("nested subagent tool calls", () => {
 			},
 		];
 		expect(findActivePermission(messages)?.requestId).toBe("req-1");
+	});
+});
+
+describe("shouldIgnoreSessionUpdate", () => {
+	it("ignores all updates when ignoreUpdates is true", () => {
+		expect(
+			shouldIgnoreSessionUpdate(
+				{ type: "agent_message_chunk", sessionId: "s1", text: "hi" },
+				{ ignoreUpdates: true, hasInflightPrompt: false },
+			),
+		).toBe(true);
+		expect(
+			shouldIgnoreSessionUpdate(
+				{ type: "user_message_chunk", sessionId: "s1", text: "echo" },
+				{ ignoreUpdates: true, hasInflightPrompt: false },
+			),
+		).toBe(true);
+	});
+
+	it("ignores live user_message_chunk echoes while a prompt is in flight", () => {
+		expect(
+			shouldIgnoreSessionUpdate(
+				{
+					type: "user_message_chunk",
+					sessionId: "s1",
+					text: "When referencing notes in this vault...",
+				},
+				{ ignoreUpdates: false, hasInflightPrompt: true },
+			),
+		).toBe(true);
+	});
+
+	it("keeps agent updates while a prompt is in flight", () => {
+		expect(
+			shouldIgnoreSessionUpdate(
+				{ type: "agent_message_chunk", sessionId: "s1", text: "PONG" },
+				{ ignoreUpdates: false, hasInflightPrompt: true },
+			),
+		).toBe(false);
+		expect(
+			shouldIgnoreSessionUpdate(
+				{ type: "agent_thought_chunk", sessionId: "s1", text: "hmm" },
+				{ ignoreUpdates: false, hasInflightPrompt: true },
+			),
+		).toBe(false);
+	});
+
+	it("keeps user_message_chunk for session/load replay when no prompt is in flight", () => {
+		expect(
+			shouldIgnoreSessionUpdate(
+				{ type: "user_message_chunk", sessionId: "s1", text: "hello" },
+				{ ignoreUpdates: false, hasInflightPrompt: false },
+			),
+		).toBe(false);
 	});
 });
