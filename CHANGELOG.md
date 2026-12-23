@@ -4,6 +4,21 @@ High-level overview of user-facing changes on this fork. Keep entries short — 
 
 ## [Unreleased]
 
+## 0.35.0-beta.1
+
+Compact step-by-step wizard for multi-question prompts, interactive-question prompt reminder, `systemPrompt.append` on loaded/resumed/forked sessions, accent contrast fixes, and reactive `showEmojis`.
+
+### Added
+
+- **Step-by-step multi-question prompts** — Prompts with 2+ questions now render one question at a time with `Question X of N` progress dots, `Back`/`Next`/`Submit` navigation, and preserved drafts so cards fit comfortably in floating chat windows and short sidebars.
+- **Interactive questions prompt injection toggle** — Added **Settings → Prompt Injection → Interactive questions** (default on) reminding agents to use their interactive question/elicitation tool (e.g. `ask_question`) instead of plain-text option lists.
+
+### Fixed
+
+- **System prompt append on `load` / `resume` / `fork`** — Sends `_meta.antigravity.systemPrompt.append` across session load, resume, and fork RPCs as well as `session/new`.
+- **Low-contrast accent styling on interactive questions** — Uses automatic `oklch` foreground contrast for Submit/Next (enabled and disabled) and a mixed accent border/radio color so themes like Everforest Light, Material Gruvbox, and Minimal remain legible.
+- **Reactive `showEmojis` in `ElicitationBlock`** — Subscribes to `settingsService` so toggling emojis updates already-mounted question cards live.
+
 ## 0.34.1
 
 Promote the `0.34.1-beta.1`–`0.34.1-beta.14` series to stable.
