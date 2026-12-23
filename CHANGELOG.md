@@ -4,6 +4,15 @@ High-level overview of user-facing changes on this fork. Keep entries short — 
 
 ## [Unreleased]
 
+## 0.34.1-beta.11
+
+Switch Antigravity to the unified `agy acp --process-per-session` CLI and remove the legacy bridge fallback.
+
+### Changed
+
+- **Unified Antigravity CLI (`agy acp`)** — Probes platform paths for `agy` / `agy.exe` and spawns `acp --process-per-session` by default (matching the official ACP Registry manifest for `antigravity-acp`). Removed legacy `agy_acp_server.par`, `agy_acp_server.exe`, and `localharness_external` fallback paths.
+- **Health check & error copy** — Health checks now verify only **Antigravity CLI**, **Authentication**, and **ACP endpoint** (`agy acp --process-per-session`), and report errors directly when an explicit configured path is missing instead of silently falling back. Updated Settings hints, error messages, and setup docs.
+
 ## 0.34.1-beta.10
 
 Fix interactive questions stalling when Obsidian is hidden and improve light-theme button/radio contrast.
