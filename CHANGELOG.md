@@ -4,6 +4,19 @@ High-level overview of user-facing changes on this fork. Keep entries short — 
 
 ## [Unreleased]
 
+## 0.37.0-beta.1
+
+Move the voice input microphone button to the left side of the composer and automatically take over Whisper's recording hotkey (`Ctrl+M` / `Cmd+M`) while an Agent Client chat view has DOM focus.
+
+### Added
+
+- **Whisper hotkey auto-takeover** — When voice input is enabled and an Agent Client chat view has DOM focus, a native Obsidian keymap `Scope` intercepts both `agent-client:voice-input-toggle` and `whisper:start-stop-recording` (respecting explicit `[]` unbinds, custom bindings, repeat, and IME composition) so Whisper never fires while you are dictating in chat, and continues handling `Ctrl+M` everywhere else.
+- **Focus-gated voice toggle command** — `agent-client:voice-input-toggle` now uses `checkCallback` gated on DOM focus (or the Command Palette) and targets only the active chat view when multiple chats are open.
+
+### Improved
+
+- **Left-side microphone placement** — Moved the inline voice button to the left of the textarea across sidebar, floating, and embedded chats (`12px` left rail, `4px` gap to textarea), and added a visible `:focus-visible` ring for keyboard navigation.
+
 ## 0.36.0
 
 Promote `0.36.0-beta.1` to stable.
