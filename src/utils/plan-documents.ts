@@ -1,3 +1,6 @@
+import { Platform } from "obsidian";
+import { realpath, readFile, stat } from "fs/promises";
+import { dirname, isAbsolute, resolve, sep } from "path";
 import type { ToolCallContent, ToolCallLocation } from "../types/chat";
 import {
 	extractPlanMarkdownBody,
@@ -339,4 +342,176 @@ export function extractPlanDocumentInfo(
 		source,
 		needsCursorDiskLookup: createPlan && markdown === null,
 	};
+}
+
+const MAX_ARTIFACT_IMAGE_BYTES = 5 * 1024 * 1024;
+const MAX_ARTIFACT_IMAGES_PER_DOC = 10;
+
+const IMAGE_MIME_BY_EXT: Record<string, string> = {
+	".png": "image/png",
+	".jpg": "image/jpeg",
+	".jpeg": "image/jpeg",
+	".webp": "image/webp",
+	".gif": "image/gif",
+};
+
+function toLocalFilePath(rawPath: string): string {
+	let p = rawPath.trim();
+	if (p.startsWith("file://")) {
+		try {
+			const url = new URL(p);
+			p = decodeURIComponent(url.pathname);
+		} catch {
+			return "";
+		}
+	}
+	// Strip Windows leading slash `/C:/...`
+	if (/^\/[a-zA-Z]:[\\/]/.test(p)) {
+		p = p.slice(1);
+	}
+	return p;
+}
+
+function getImageMimeType(filePath: string): string | null {
+	const lower = filePath.toLowerCase();
+	for (const [ext, mime] of Object.entries(IMAGE_MIME_BY_EXT)) {
+		if (lower.endsWith(ext)) return mime;
+	}
+	return null;
+}
+
+function isWithinDirectory(
+	candidateCanonical: string,
+	dirCanonical: string,
+): boolean {
+	if (process.platform === "win32") {
+		const cand = candidateCanonical.toLowerCase();
+		const dir = dirCanonical.toLowerCase();
+		return cand === dir || cand.startsWith(dir + sep);
+	}
+	return (
+		candidateCanonical === dirCanonical ||
+		candidateCanonical.startsWith(dirCanonical + sep)
+	);
+}
+
+/**
+ * Resolve local Markdown image links (`![alt](path)`) inside a plan/artifact
+ * document to CSP-safe `data:<mime>;base64,...` URIs on desktop.
+ *
+ * Strictly scoped to the artifact file's own directory tree (realpath check
+ * rejects `..` traversal or symlinks escaping the artifact directory).
+ * Leaves `http(s)://`, `data:`, missing, oversized (>5 MB), or out-of-scope
+ * paths untouched.
+ */
+export async function resolveLocalArtifactImages(
+	markdown: string,
+	artifactPath?: string | null,
+): Promise<string> {
+	if (!Platform.isDesktopApp || !artifactPath || !markdown) {
+		return markdown;
+	}
+
+	const localArtifactPath = toLocalFilePath(artifactPath);
+	if (!localArtifactPath) return markdown;
+
+	const artifactDir = dirname(localArtifactPath);
+	let canonicalArtifactDir: string;
+	try {
+		canonicalArtifactDir = await realpath(artifactDir);
+	} catch {
+		return markdown;
+	}
+
+	const imageRe =
+		/!\[([^\]]*)\]\((<[^>]+>|[^)\s]+)(\s+"[^"]*")?\)/g;
+	const matches: Array<{
+		fullMatch: string;
+		index: number;
+		alt: string;
+		rawTarget: string;
+		titleSuffix: string;
+	}> = [];
+
+	let match: RegExpExecArray | null;
+	while ((match = imageRe.exec(markdown)) !== null) {
+		const rawTarget = match[2].startsWith("<") && match[2].endsWith(">")
+			? match[2].slice(1, -1)
+			: match[2];
+		matches.push({
+			fullMatch: match[0],
+			index: match.index,
+			alt: match[1],
+			rawTarget,
+			titleSuffix: match[3] ?? "",
+		});
+	}
+
+	if (matches.length === 0) return markdown;
+
+	let out = "";
+	let cursor = 0;
+	let resolvedCount = 0;
+
+	for (const m of matches) {
+		out += markdown.slice(cursor, m.index);
+		cursor = m.index + m.fullMatch.length;
+
+		if (resolvedCount >= MAX_ARTIFACT_IMAGES_PER_DOC) {
+			out += m.fullMatch;
+			continue;
+		}
+
+		const targetLower = m.rawTarget.trim().toLowerCase();
+		if (
+			!targetLower ||
+			targetLower.startsWith("http://") ||
+			targetLower.startsWith("https://") ||
+			targetLower.startsWith("data:") ||
+			targetLower.startsWith("blob:") ||
+			targetLower.startsWith("#")
+		) {
+			out += m.fullMatch;
+			continue;
+		}
+
+		const localTarget = toLocalFilePath(m.rawTarget);
+		if (!localTarget) {
+			out += m.fullMatch;
+			continue;
+		}
+
+		const mime = getImageMimeType(localTarget);
+		if (!mime) {
+			out += m.fullMatch;
+			continue;
+		}
+
+		const candidate = isAbsolute(localTarget)
+			? localTarget
+			: resolve(artifactDir, localTarget);
+
+		try {
+			const canonicalTarget = await realpath(candidate);
+			if (!isWithinDirectory(canonicalTarget, canonicalArtifactDir)) {
+				out += m.fullMatch;
+				continue;
+			}
+
+			const st = await stat(canonicalTarget);
+			if (!st.isFile() || st.size > MAX_ARTIFACT_IMAGE_BYTES) {
+				out += m.fullMatch;
+				continue;
+			}
+
+			const buf = await readFile(canonicalTarget);
+			resolvedCount++;
+			out += `![${m.alt}](data:${mime};base64,${buf.toString("base64")}${m.titleSuffix})`;
+		} catch {
+			out += m.fullMatch;
+		}
+	}
+
+	out += markdown.slice(cursor);
+	return out;
 }

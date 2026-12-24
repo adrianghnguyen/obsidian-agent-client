@@ -2266,6 +2266,9 @@ export const ChatPanel = React.memo(function ChatPanel({
 			onForkFromMessage={(messageId) => {
 				void handleForkFromMessage(messageId);
 			}}
+			onQuickReply={(text) => {
+				void enqueueOrSendComposerPayload(text);
+			}}
 		/>
 	);
 

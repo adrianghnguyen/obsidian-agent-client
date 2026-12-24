@@ -6,12 +6,15 @@ import type AgentClientPlugin from "../plugin";
 import { extractPlanMarkdownBody } from "../utils/cursor-plans";
 import { LucideIcon } from "./shared/IconButton";
 import { MarkdownRenderer } from "./shared/MarkdownRenderer";
+import { PlanDocumentBlock } from "./PlanDocumentBlock";
 
 const MAX_LOCAL_PLAN_BYTES = 512 * 1024;
 
 interface PlanBlockProps {
 	content: Extract<MessageContent, { type: "plan" }>;
 	plugin: AgentClientPlugin;
+	onQuickReply?: (text: string) => void;
+	isSending?: boolean;
 }
 
 function fileUriToPath(uri: string): string {
@@ -29,7 +32,12 @@ function fileUriToPath(uri: string): string {
 	}
 }
 
-export function PlanBlock({ content, plugin }: PlanBlockProps) {
+export function PlanBlock({
+	content,
+	plugin,
+	onQuickReply,
+	isSending,
+}: PlanBlockProps) {
 	const showEmojis = plugin.settings.displaySettings.showEmojis;
 	const kind = content.kind ?? "items";
 
@@ -64,7 +72,6 @@ export function PlanBlock({ content, plugin }: PlanBlockProps) {
 	const [localMarkdown, setLocalMarkdown] = React.useState<string | null>(
 		null,
 	);
-	const [isExpanded, setIsExpanded] = React.useState(true);
 
 	React.useEffect(() => {
 		if (!canReadLocalFile) {
@@ -120,53 +127,15 @@ export function PlanBlock({ content, plugin }: PlanBlockProps) {
 		if (localMarkdown) {
 			return (
 				<div className="agent-client-message-plan agent-client-message-plan-file">
-					<div className="agent-client-plan-document">
-						<div
-							className="agent-client-plan-document-header"
-							role="button"
-							tabIndex={0}
-							aria-expanded={isExpanded}
-							onClick={() => setIsExpanded((v) => !v)}
-							onKeyDown={(e) => {
-								if (e.key === "Enter" || e.key === " ") {
-									e.preventDefault();
-									setIsExpanded((v) => !v);
-								}
-							}}
-						>
-							{showEmojis && (
-								<LucideIcon
-									name="list-checks"
-									className="agent-client-plan-document-icon"
-								/>
-							)}
-							<span className="agent-client-plan-document-title">
-								Plan
-							</span>
-							<span
-								className="agent-client-plan-document-path"
-								title={displayPath}
-							>
-								{fileName}
-							</span>
-							<LucideIcon
-								name={
-									isExpanded
-										? "chevron-down"
-										: "chevron-right"
-								}
-								className="agent-client-plan-document-chevron"
-							/>
-						</div>
-						{isExpanded && (
-							<div className="agent-client-plan-document-body">
-								<MarkdownRenderer
-									text={localMarkdown}
-									plugin={plugin}
-								/>
-							</div>
-						)}
-					</div>
+					<PlanDocumentBlock
+						markdown={localMarkdown}
+						plugin={plugin}
+						path={displayPath}
+						label="Plan"
+						iconName="list-checks"
+						onQuickReply={onQuickReply}
+						isSending={isSending}
+					/>
 				</div>
 			);
 		}

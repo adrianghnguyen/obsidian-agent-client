@@ -206,6 +206,8 @@ interface ContentBlockProps {
 		requestId: string,
 		response: ElicitationResponse,
 	) => Promise<void>;
+	onQuickReply?: (text: string) => void;
+	isSending?: boolean;
 }
 
 function ContentBlock({
@@ -218,6 +220,8 @@ function ContentBlock({
 	toolCallFailureAnalysis,
 	onApprovePermission,
 	onRespondElicitation,
+	onQuickReply,
+	isSending,
 }: ContentBlockProps) {
 	switch (content.type) {
 		case "text":
@@ -260,11 +264,20 @@ function ContentBlock({
 					traceVerbosity={traceVerbosity}
 					toolCallFailureAnalysis={toolCallFailureAnalysis}
 					onApprovePermission={onApprovePermission}
+					onQuickReply={onQuickReply}
+					isSending={isSending}
 				/>
 			);
 
 		case "plan":
-			return <PlanBlock content={content} plugin={plugin} />;
+			return (
+				<PlanBlock
+					content={content}
+					plugin={plugin}
+					onQuickReply={onQuickReply}
+					isSending={isSending}
+				/>
+			);
 
 		case "elicitation":
 			return (
@@ -367,6 +380,8 @@ export interface MessageBubbleProps {
 	onFork?: (messageId: string) => void;
 	/** True while this message is still streaming. */
 	forkDisabled?: boolean;
+	onQuickReply?: (text: string) => void;
+	isSending?: boolean;
 }
 
 function noisyKindIconName(kind: string): string {
@@ -616,6 +631,8 @@ export const MessageBubble = React.memo(function MessageBubble({
 	onRespondElicitation,
 	onFork,
 	forkDisabled,
+	onQuickReply,
+	isSending,
 }: MessageBubbleProps) {
 	const groups = groupTraceContent(message.content, traceVerbosity);
 	const vaultRefMessages = message.role === "assistant" ? [message] : [];
@@ -720,6 +737,8 @@ export const MessageBubble = React.memo(function MessageBubble({
 							toolCallFailureAnalysis={toolCallFailureAnalysis}
 							onApprovePermission={onApprovePermission}
 							onRespondElicitation={onRespondElicitation}
+							onQuickReply={onQuickReply}
+							isSending={isSending}
 						/>
 					</div>
 				);

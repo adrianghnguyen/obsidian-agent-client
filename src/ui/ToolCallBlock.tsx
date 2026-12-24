@@ -8,6 +8,7 @@ import { TerminalBlock } from "./TerminalBlock";
 import { PermissionBanner } from "./PermissionBanner";
 import { LucideIcon } from "./shared/IconButton";
 import { MarkdownRenderer } from "./shared/MarkdownRenderer";
+import { PlanDocumentBlock } from "./PlanDocumentBlock";
 import { toRelativePath } from "../utils/paths";
 import {
 	findCursorPlanBySessionId,
@@ -53,6 +54,10 @@ interface ToolCallBlockProps {
 		requestId: string,
 		optionId: string,
 	) => Promise<void>;
+	/** Quick-reply callback (e.g. Approve button on feedback-requested plans) */
+	onQuickReply?: (text: string) => void;
+	/** Whether a chat message is currently being sent */
+	isSending?: boolean;
 }
 
 export const ToolCallBlock = React.memo(function ToolCallBlock({
@@ -64,6 +69,8 @@ export const ToolCallBlock = React.memo(function ToolCallBlock({
 	toolCallFailureAnalysis,
 	nested = false,
 	onApprovePermission,
+	onQuickReply,
+	isSending = false,
 }: ToolCallBlockProps) {
 	const {
 		kind,
@@ -434,6 +441,8 @@ export const ToolCallBlock = React.memo(function ToolCallBlock({
 					label={planDoc.label}
 					summary={planDoc.summary}
 					requestFeedback={planDoc.requestFeedback}
+					onQuickReply={onQuickReply}
+					isSending={isSending}
 				/>
 			)}
 
@@ -477,6 +486,8 @@ export const ToolCallBlock = React.memo(function ToolCallBlock({
 								toolCallFailureAnalysis={toolCallFailureAnalysis}
 								nested
 								onApprovePermission={onApprovePermission}
+								onQuickReply={onQuickReply}
+								isSending={isSending}
 							/>
 						))}
 				</div>
@@ -497,92 +508,6 @@ export const ToolCallBlock = React.memo(function ToolCallBlock({
 		</div>
 	);
 });
-
-// ============================================================
-// Plan / artifact document (Antigravity, Cursor, Claude, generic plan.md)
-// ============================================================
-
-interface PlanDocumentBlockProps {
-	markdown: string;
-	plugin: AgentClientPlugin;
-	path?: string;
-	label?: string;
-	summary?: string;
-	requestFeedback?: boolean;
-}
-
-function PlanDocumentBlock({
-	markdown,
-	plugin,
-	path,
-	label,
-	summary,
-	requestFeedback,
-}: PlanDocumentBlockProps) {
-	// Expanded by default so plan documents are readable without an extra click;
-	// header toggles collapse so long plans can be tucked away.
-	const [isExpanded, setIsExpanded] = useState(true);
-	if (!markdown.trim()) return null;
-	const showEmojis = plugin.settings.displaySettings.showEmojis;
-	const fileName = path ? path.replace(/\\/g, "/").split("/").pop() : undefined;
-
-	return (
-		<div className="agent-client-plan-document">
-			<div
-				className="agent-client-plan-document-header"
-				role="button"
-				tabIndex={0}
-				aria-expanded={isExpanded}
-				onClick={() => setIsExpanded((v) => !v)}
-				onKeyDown={(e) => {
-					if (e.key === "Enter" || e.key === " ") {
-						e.preventDefault();
-						setIsExpanded((v) => !v);
-					}
-				}}
-			>
-				{showEmojis && (
-					<LucideIcon
-						name="file-text"
-						className="agent-client-plan-document-icon"
-					/>
-				)}
-				<span className="agent-client-plan-document-title">
-					{label ?? "Plan"}
-				</span>
-				{fileName && (
-					<span
-						className="agent-client-plan-document-path"
-						title={path}
-					>
-						{fileName}
-					</span>
-				)}
-				{requestFeedback && (
-					<span className="agent-client-plan-document-badge">
-						Feedback requested
-					</span>
-				)}
-				<LucideIcon
-					name={isExpanded ? "chevron-down" : "chevron-right"}
-					className="agent-client-plan-document-chevron"
-				/>
-			</div>
-			{isExpanded && (
-				<>
-					{summary && (
-						<div className="agent-client-plan-document-summary">
-							{summary}
-						</div>
-					)}
-					<div className="agent-client-plan-document-body">
-						<MarkdownRenderer text={markdown} plugin={plugin} />
-					</div>
-				</>
-			)}
-		</div>
-	);
-}
 
 // ============================================================
 // Diff renderer component
