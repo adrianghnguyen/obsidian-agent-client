@@ -2464,6 +2464,11 @@ If your plugin does not need CSS, delete this file.
 	outline: none;
 }
 
+.agent-client-toolbar-dropdown:focus-visible {
+	outline: 2px solid var(--color-blue, var(--text-accent));
+	outline-offset: 1px;
+}
+
 .agent-client-toolbar-dropdown-label-area {
 	display: block;
 	min-width: 0;
@@ -2568,7 +2573,33 @@ If your plugin does not need CSS, delete this file.
 	color: var(--text-muted);
 }
 
-/* Searchable model picker (lists with more than 10 models). */
+.agent-client-toolbar-dropdown.is-pinned-value
+	.agent-client-toolbar-dropdown-label {
+	color: var(--color-blue, var(--text-accent));
+}
+
+.agent-client-toolbar-dropdown.is-pinned-value
+	.agent-client-toolbar-dropdown-chevron {
+	color: var(--color-blue, var(--text-accent));
+}
+
+.agent-client-toolbar-dropdown-pin {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	color: var(--color-blue, var(--text-accent));
+	margin-right: 3px;
+	pointer-events: none;
+}
+
+.agent-client-toolbar-dropdown-pin svg {
+	width: 11px;
+	height: 11px;
+	fill: currentColor;
+}
+
+/* Searchable model & effort picker popover. */
 .agent-client-model-search-popover {
 	position: fixed;
 	left: var(--ac-model-search-left, 8px);
@@ -2582,7 +2613,22 @@ If your plugin does not need CSS, delete this file.
 	background-color: var(--background-secondary);
 	border: 1px solid var(--background-modifier-border);
 	border-radius: var(--radius-m);
+	box-shadow: var(--shadow-s);
 	padding: 6px;
+}
+
+.agent-client-model-search-popover.is-compact {
+	width: max-content;
+	min-width: 168px;
+	max-width: min(320px, calc(100vw - 16px));
+	padding: 4px;
+}
+
+.agent-client-model-search-title {
+	padding: 4px 8px 5px;
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	font-weight: var(--font-semibold);
 }
 
 .agent-client-model-search-input {
@@ -2615,8 +2661,24 @@ If your plugin does not need CSS, delete this file.
 	font-weight: var(--font-medium);
 }
 
+.agent-client-model-search-row {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	border-radius: var(--radius-s);
+	padding-right: 3px;
+}
+
+.agent-client-model-search-row.is-highlighted,
+.agent-client-model-search-row:hover {
+	background-color: var(--background-modifier-hover);
+}
+
 .agent-client-model-search-option {
 	display: flex;
+	align-items: center;
+	justify-content: flex-start;
+	gap: 6px;
 	width: 100%;
 	text-align: left;
 	padding: 4px 6px;
@@ -2624,9 +2686,19 @@ If your plugin does not need CSS, delete this file.
 	border: none;
 	border-radius: var(--radius-s);
 	background: transparent;
+	background-color: transparent;
+	box-shadow: none;
 	color: var(--text-normal);
 	font-size: var(--font-ui-small);
 	cursor: pointer;
+}
+
+.agent-client-model-search-row .agent-client-model-search-option {
+	flex: 1 1 auto;
+	min-width: 0;
+	background: transparent;
+	background-color: transparent;
+	box-shadow: none;
 }
 
 .agent-client-model-search-option.is-highlighted,
@@ -2634,13 +2706,137 @@ If your plugin does not need CSS, delete this file.
 	background-color: var(--background-modifier-hover);
 }
 
+.agent-client-model-search-row .agent-client-model-search-option:hover {
+	background-color: transparent;
+}
+
 .agent-client-model-search-option.is-checked {
 	box-shadow: inset 2px 0 0 var(--interactive-accent);
+}
+
+.agent-client-model-search-row .agent-client-model-search-option.is-checked {
+	box-shadow: none;
+}
+
+.agent-client-model-search-check {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 14px;
+	height: 14px;
+	flex-shrink: 0;
+	color: var(--text-normal);
+}
+
+.agent-client-model-search-check-icon {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.agent-client-model-search-check-icon svg {
+	width: 13px;
+	height: 13px;
+}
+
+.agent-client-model-search-option-label {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
 .agent-client-model-search-match {
 	background-color: var(--text-highlight-bg);
 	color: var(--text-normal);
+}
+
+/* Inline per-row pin button inside model & effort dropdown popovers */
+.agent-client-model-search-row .agent-client-option-pin-button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 22px;
+	height: 22px;
+	padding: 0;
+	margin: 0;
+	border: 1px solid transparent;
+	border-radius: var(--radius-s);
+	background: transparent;
+	background-color: transparent;
+	box-shadow: none;
+	color: var(--text-muted);
+	opacity: 0.48;
+	cursor: pointer;
+	flex-shrink: 0;
+	transition:
+		opacity 120ms ease,
+		color 120ms ease,
+		background-color 120ms ease,
+		border-color 120ms ease;
+}
+
+.agent-client-model-search-row:hover .agent-client-option-pin-button,
+.agent-client-model-search-row .agent-client-option-pin-button:hover {
+	opacity: 0.9;
+	color: var(--text-normal);
+	background-color: var(--background-modifier-hover);
+	box-shadow: none;
+}
+
+.agent-client-model-search-row .agent-client-option-pin-button:focus-visible {
+	opacity: 1;
+	outline: 2px solid var(--color-blue, var(--text-accent));
+	outline-offset: 1px;
+	box-shadow: none;
+}
+
+.agent-client-model-search-row .agent-client-option-pin-button.is-pinned {
+	opacity: 1;
+	color: var(--color-blue, var(--text-accent));
+	background-color: color-mix(
+		in srgb,
+		var(--color-blue, var(--text-accent)) 14%,
+		transparent
+	);
+	border-color: color-mix(
+		in srgb,
+		var(--color-blue, var(--text-accent)) 40%,
+		transparent
+	);
+	box-shadow: none;
+}
+
+.agent-client-model-search-row
+	.agent-client-option-pin-button.is-pinned:hover {
+	opacity: 1;
+	color: var(--color-blue, var(--text-accent));
+	background-color: color-mix(
+		in srgb,
+		var(--color-blue, var(--text-accent)) 22%,
+		transparent
+	);
+	border-color: color-mix(
+		in srgb,
+		var(--color-blue, var(--text-accent)) 55%,
+		transparent
+	);
+	box-shadow: none;
+}
+
+.agent-client-model-search-row .agent-client-option-pin-button.is-pinned svg {
+	fill: currentColor;
+}
+
+.agent-client-option-pin-icon {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.agent-client-option-pin-icon svg {
+	width: 13px;
+	height: 13px;
 }
 
 /* Context Usage Indicator */
@@ -4805,108 +5001,3 @@ body.agent-client-placement-dragging-floating .agent-client-floating-view-root {
 	height: 16px;
 }
 
-/* Toolbar pin button for default model & effort per harness */
-.agent-client-chat-input-actions .agent-client-toolbar-pin-button {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	width: 24px;
-	height: 24px;
-	padding: 0;
-	margin: 0;
-	border: 1px solid transparent;
-	border-radius: var(--radius-s);
-	background: transparent;
-	background-color: transparent;
-	box-shadow: none;
-	color: var(--text-muted);
-	cursor: pointer;
-	flex-shrink: 0;
-	transition:
-		color 120ms ease,
-		background-color 120ms ease,
-		border-color 120ms ease;
-}
-
-.agent-client-chat-input-actions .agent-client-toolbar-pin-button:hover {
-	color: var(--text-normal);
-	background-color: var(--background-modifier-hover);
-	box-shadow: none;
-}
-
-.agent-client-chat-input-actions .agent-client-toolbar-pin-button:focus-visible {
-	outline: 2px solid var(--color-blue, var(--text-accent));
-	outline-offset: 1px;
-	box-shadow: none;
-}
-
-.agent-client-chat-input-actions .agent-client-toolbar-pin-button.is-diverged {
-	color: var(--color-blue, var(--text-accent));
-	background-color: transparent;
-	border-color: color-mix(
-		in srgb,
-		var(--color-blue, var(--text-accent)) 45%,
-		transparent
-	);
-	box-shadow: none;
-}
-
-.agent-client-chat-input-actions .agent-client-toolbar-pin-button.is-diverged:hover {
-	color: var(--color-blue, var(--text-accent));
-	background-color: color-mix(
-		in srgb,
-		var(--color-blue, var(--text-accent)) 10%,
-		transparent
-	);
-	border-color: color-mix(
-		in srgb,
-		var(--color-blue, var(--text-accent)) 60%,
-		transparent
-	);
-	box-shadow: none;
-}
-
-.agent-client-chat-input-actions .agent-client-toolbar-pin-button.is-pinned {
-	color: var(--color-blue, var(--text-accent));
-	background-color: color-mix(
-		in srgb,
-		var(--color-blue, var(--text-accent)) 14%,
-		transparent
-	);
-	border-color: color-mix(
-		in srgb,
-		var(--color-blue, var(--text-accent)) 40%,
-		transparent
-	);
-	box-shadow: none;
-}
-
-.agent-client-chat-input-actions .agent-client-toolbar-pin-button.is-pinned:hover {
-	color: var(--color-blue, var(--text-accent));
-	background-color: color-mix(
-		in srgb,
-		var(--color-blue, var(--text-accent)) 22%,
-		transparent
-	);
-	border-color: color-mix(
-		in srgb,
-		var(--color-blue, var(--text-accent)) 55%,
-		transparent
-	);
-	box-shadow: none;
-}
-
-.agent-client-chat-input-actions .agent-client-toolbar-pin-button.is-pinned svg {
-	fill: currentColor;
-}
-
-.agent-client-toolbar-pin-icon {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-}
-
-.agent-client-toolbar-pin-icon svg {
-	width: 14px;
-	height: 14px;
-}

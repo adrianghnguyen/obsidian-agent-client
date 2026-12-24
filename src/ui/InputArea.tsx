@@ -21,6 +21,7 @@ import { ErrorBanner } from "./ErrorBanner";
 import { AttachmentStrip } from "./shared/AttachmentStrip";
 import { QueuedSendStrip } from "./shared/QueuedSendStrip";
 import { SessionConnectingBanner } from "./shared/SessionConnectingBanner";
+import type { PinnedModelDefault } from "../services/pinned-model-defaults";
 import { InputToolbar } from "./InputToolbar";
 import { VoiceInputInline } from "./VoiceInputInline";
 import { useFloatingPresence } from "./FloatingPresenceContext";
@@ -261,14 +262,13 @@ export interface InputAreaProps {
 	configOptions?: SessionConfigOption[];
 	/** Callback when a config option is changed */
 	onConfigOptionChange?: (configId: string, value: string) => void;
-	/** Whether the current harness supports pinning model/effort defaults */
-	canPinDefault?: boolean;
-	/** Whether the active session matches the harness's pinned default */
-	isDefaultPinned?: boolean;
-	/** Whether a different model/effort is pinned for this harness */
-	hasOtherPinnedDefault?: boolean;
-	/** Toggle pin/unpin of the current model & effort as harness default */
-	onTogglePinDefault?: () => void;
+	/** Pinned model & effort defaults for the active harness */
+	pinnedModelDefault?: PinnedModelDefault;
+	/** Toggle pin/unpin for a specific model or effort option value */
+	onTogglePinConfigOption?: (
+		option: SessionConfigOption,
+		value: string,
+	) => void;
 	traceVerbosity: TraceVerbosity;
 	onTraceVerbosityChange: (value: TraceVerbosity) => void;
 	/** Context window usage (shown as percentage indicator) */
@@ -340,10 +340,8 @@ export function InputArea({
 	onModeChange,
 	configOptions,
 	onConfigOptionChange,
-	canPinDefault,
-	isDefaultPinned,
-	hasOtherPinnedDefault,
-	onTogglePinDefault,
+	pinnedModelDefault,
+	onTogglePinConfigOption,
 	traceVerbosity,
 	onTraceVerbosityChange,
 	usage,
@@ -1394,10 +1392,8 @@ export function InputArea({
 					onModeChange={onModeChange}
 					configOptions={configOptions}
 					onConfigOptionChange={onConfigOptionChange}
-					canPinDefault={canPinDefault}
-					isDefaultPinned={isDefaultPinned}
-					hasOtherPinnedDefault={hasOtherPinnedDefault}
-					onTogglePinDefault={onTogglePinDefault}
+					pinnedModelDefault={pinnedModelDefault}
+					onTogglePinConfigOption={onTogglePinConfigOption}
 					traceVerbosity={traceVerbosity}
 					onTraceVerbosityChange={onTraceVerbosityChange}
 					usage={usage}

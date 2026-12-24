@@ -201,6 +201,59 @@ export function hasPinnedModelDefault(
 	);
 }
 
+/** Return the pinned value for a single model or effort config option, if any. */
+export function getPinnedValueForOption(
+	pinned: PinnedModelDefault | undefined,
+	option: SessionConfigOption,
+): string | undefined {
+	if (!pinned) return undefined;
+	if (isModelConfigOption(option)) {
+		return pinned.model;
+	}
+	if (isEffortConfigOption(option)) {
+		return pinned.effort?.[option.id];
+	}
+	return undefined;
+}
+
+/**
+ * Toggle a single option value as pinned default without affecting other fields.
+ * Returns undefined when the resulting pin object is empty (caller should delete the key).
+ */
+export function togglePinnedOptionValue(
+	pinned: PinnedModelDefault | undefined,
+	option: SessionConfigOption,
+	value: string,
+): PinnedModelDefault | undefined {
+	const next: PinnedModelDefault = {};
+	if (pinned?.model) {
+		next.model = pinned.model;
+	}
+	const nextEffort = pinned?.effort ? { ...pinned.effort } : {};
+
+	if (isModelConfigOption(option)) {
+		if (next.model === value) {
+			delete next.model;
+		} else {
+			next.model = value;
+		}
+	} else if (isEffortConfigOption(option)) {
+		if (nextEffort[option.id] === value) {
+			delete nextEffort[option.id];
+		} else {
+			nextEffort[option.id] = value;
+		}
+	} else {
+		return hasPinnedModelDefault(pinned) ? { ...pinned } : undefined;
+	}
+
+	if (Object.keys(nextEffort).length > 0) {
+		next.effort = nextEffort;
+	}
+
+	return hasPinnedModelDefault(next) ? next : undefined;
+}
+
 /**
  * Determine whether changing a config option mid-chat should update lastUsed*.
  * When the field is pinned for this harness, leave both the pin and lastUsed*
