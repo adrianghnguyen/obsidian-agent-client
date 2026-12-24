@@ -4,7 +4,7 @@ High-level overview of user-facing changes on this fork. Keep entries short — 
 
 ## [Unreleased]
 
-## 0.39.0-beta.1
+## 0.40.0-beta.1
 
 Focus-gated `Select model & effort` command/hotkey with arrow-key navigation and live registered-hotkey tooltips on Model/Effort and Mode chips.
 
