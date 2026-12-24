@@ -36,7 +36,6 @@ import { getLogger } from "../utils/logger";
 // Adapter imports
 import type { AcpClient } from "../acp/acp-client";
 import type AgentClientPlugin from "../plugin";
-import type { AgentClientPluginSettings } from "../plugin";
 import type { TraceVerbosity } from "../types/settings";
 
 // Context imports
@@ -67,9 +66,14 @@ import {
 	type AdvertisedSessionMode,
 } from "../services/session-modes";
 import {
+	chatPanelSettingsEqual,
+	selectChatPanelSettings,
+} from "../services/chat-panel-settings";
+import {
 	doesSessionMatchPinnedDefault,
 	extractPinnableDefaults,
 	hasPinnableConfigOptions,
+	hasPinnedModelDefault,
 } from "../services/pinned-model-defaults";
 import { SessionModeSuggestModal } from "./SessionModeModal";
 import { checkAgentUpdate } from "../services/update-checker";
@@ -212,68 +216,6 @@ interface AppWithSettings {
 
 /** Debounce (ms) for re-saving when trailing chunks arrive after a turn ends (#320). */
 const TRAILING_SAVE_DEBOUNCE_MS = 800;
-
-// Settings slice actually consumed by ChatPanel. Subscribing to just these
-// fields (rather than the whole settings object) prevents a re-render on every
-// unrelated settings write for every mounted panel — multiple embedded blocks
-// especially (#20).
-function selectChatPanelSettings(s: AgentClientPluginSettings) {
-	return {
-		autoMentionActiveNote: s.autoMentionActiveNote,
-		floatingNoteContextMode: s.floatingNoteContextMode,
-		debugMode: s.debugMode,
-		// Read by useChatActions (WSL path conversion); rarely changes.
-		windowsWslMode: s.windowsWslMode,
-		enableSystemNotifications: s.enableSystemNotifications,
-		savedSessions: s.savedSessions,
-		pinnedModelDefaults: s.pinnedModelDefaults,
-		// Agent identity fields back activeAgentLabel + availableAgents (#341/#4).
-		// These change rarely (only via SettingsTab), so adding them to the slice
-		// does not erode the #20 narrow-subscription intent (no high-frequency
-		// fields here).
-		presetAgents: s.presetAgents,
-		customAgents: s.customAgents,
-		displaySettings: {
-			fontSize: s.displaySettings.fontSize,
-			traceVerbosity: s.displaySettings.traceVerbosity,
-			toolCallFailureAnalysis: s.displaySettings.toolCallFailureAnalysis,
-			showLinkedNotesOnAssistantMessages:
-				s.displaySettings.showLinkedNotesOnAssistantMessages,
-			streamResponsesDownwards:
-				s.displaySettings.streamResponsesDownwards,
-		},
-	};
-}
-
-type ChatPanelSettings = ReturnType<typeof selectChatPanelSettings>;
-
-function chatPanelSettingsEqual(
-	a: ChatPanelSettings,
-	b: ChatPanelSettings,
-): boolean {
-	return (
-		a.autoMentionActiveNote === b.autoMentionActiveNote &&
-		a.floatingNoteContextMode === b.floatingNoteContextMode &&
-		a.debugMode === b.debugMode &&
-		a.windowsWslMode === b.windowsWslMode &&
-		a.enableSystemNotifications === b.enableSystemNotifications &&
-		// SessionStorage always writes a fresh array; reference compare suffices.
-		a.savedSessions === b.savedSessions &&
-		// SettingsTab.updatePresetAgent emits a fresh presetAgents record and
-		// flushSettings emits a fresh customAgents array on edit, so a
-		// reference compare detects agent changes (and only those).
-		a.presetAgents === b.presetAgents &&
-		a.customAgents === b.customAgents &&
-		a.displaySettings.fontSize === b.displaySettings.fontSize &&
-		a.displaySettings.traceVerbosity === b.displaySettings.traceVerbosity &&
-		a.displaySettings.toolCallFailureAnalysis ===
-			b.displaySettings.toolCallFailureAnalysis &&
-		a.displaySettings.showLinkedNotesOnAssistantMessages ===
-			b.displaySettings.showLinkedNotesOnAssistantMessages &&
-		a.displaySettings.streamResponsesDownwards ===
-			b.displaySettings.streamResponsesDownwards
-	);
-}
 
 async function applyAdvertisedMode(
 	mode: AdvertisedSessionMode,
@@ -2381,11 +2323,23 @@ export const ChatPanel = React.memo(function ChatPanel({
 				session.configOptions,
 				settings.pinnedModelDefaults?.[session.agentId],
 			)}
+			hasOtherPinnedDefault={
+				hasPinnedModelDefault(
+					settings.pinnedModelDefaults?.[session.agentId],
+				) &&
+				!doesSessionMatchPinnedDefault(
+					session.configOptions,
+					settings.pinnedModelDefaults?.[session.agentId],
+				)
+			}
 			onTogglePinDefault={() => {
 				const agentId = session.agentId;
 				if (!agentId) return;
-				const currentPinned = settings.pinnedModelDefaults?.[agentId];
-				const nextMap = { ...(settings.pinnedModelDefaults ?? {}) };
+				const latestPinnedMap =
+					plugin.settingsService.getSnapshot().pinnedModelDefaults ??
+					{};
+				const currentPinned = latestPinnedMap[agentId];
+				const nextMap = { ...latestPinnedMap };
 				if (
 					doesSessionMatchPinnedDefault(
 						session.configOptions,

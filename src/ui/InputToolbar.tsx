@@ -190,26 +190,39 @@ function getUsageColorClass(percentage: number): string {
 
 interface ToolbarPinButtonProps {
 	isPinned: boolean;
+	hasOtherPinned: boolean;
 	onClick: () => void;
 }
 
-function ToolbarPinButton({ isPinned, onClick }: ToolbarPinButtonProps) {
+function ToolbarPinButton({
+	isPinned,
+	hasOtherPinned,
+	onClick,
+}: ToolbarPinButtonProps) {
 	const iconRef = useRef<HTMLSpanElement>(null);
 
 	useEffect(() => {
 		if (iconRef.current) {
 			setIcon(iconRef.current, "pin");
 		}
-	}, [isPinned]);
+	}, []);
 
 	const label = isPinned
 		? "Default model & effort pinned — click to unpin"
-		: "Pin current model & effort as default";
+		: hasOtherPinned
+			? "Different model & effort pinned for new chats — click to replace"
+			: "Pin current model & effort as default";
+
+	const stateClass = isPinned
+		? " is-pinned"
+		: hasOtherPinned
+			? " is-diverged"
+			: "";
 
 	return (
 		<button
 			type="button"
-			className={`agent-client-toolbar-pin-button${isPinned ? " is-pinned" : ""}`}
+			className={`agent-client-toolbar-pin-button${stateClass}`}
 			onClick={onClick}
 			title={label}
 			aria-label={label}
@@ -242,6 +255,7 @@ export interface InputToolbarProps {
 	onConfigOptionChange?: (configId: string, value: string) => void;
 	canPinDefault?: boolean;
 	isDefaultPinned?: boolean;
+	hasOtherPinnedDefault?: boolean;
 	onTogglePinDefault?: () => void;
 	traceVerbosity: TraceVerbosity;
 	onTraceVerbosityChange: (value: TraceVerbosity) => void;
@@ -261,6 +275,7 @@ export function InputToolbar({
 	onConfigOptionChange,
 	canPinDefault = false,
 	isDefaultPinned = false,
+	hasOtherPinnedDefault = false,
 	onTogglePinDefault,
 	traceVerbosity,
 	onTraceVerbosityChange,
@@ -439,6 +454,7 @@ export function InputToolbar({
 			{canPinDefault && onTogglePinDefault && (
 				<ToolbarPinButton
 					isPinned={isDefaultPinned}
+					hasOtherPinned={hasOtherPinnedDefault}
 					onClick={onTogglePinDefault}
 				/>
 			)}
