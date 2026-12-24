@@ -5,8 +5,10 @@ import type {
 	ChatMessage,
 	ElicitationResponse,
 	MessageContent,
+	SelectedChatSnippet,
 	ToolCallMessageContent,
 } from "../types/chat";
+import { formatSnippetPreview } from "../services/chat-selection-context";
 import type { AcpClient } from "../acp/acp-client";
 import type AgentClientPlugin from "../plugin";
 import { basenameMatchesMentionTitle } from "../utils/simple-search";
@@ -51,6 +53,7 @@ interface TextWithMentionsProps {
 			toLine: number;
 		};
 	};
+	quotedSnippets?: SelectedChatSnippet[];
 }
 
 // Function to render text with @mentions and optional auto-mention
@@ -58,10 +61,37 @@ function TextWithMentions({
 	text,
 	plugin,
 	autoMentionContext,
+	quotedSnippets,
 }: TextWithMentionsProps): React.ReactElement {
 	// Match @[[filename]] format only
 	const mentionRegex = /@\[\[([^\]]+)\]\]/g;
 	const parts: React.ReactNode[] = [];
+
+	// Add quoted chat snippets indicator if provided
+	if (quotedSnippets && quotedSnippets.length > 0) {
+		parts.push(
+			<div
+				key="quoted-snippets"
+				className="agent-client-quoted-snippets-strip"
+			>
+				{quotedSnippets.map((snippet) => (
+					<span
+						key={snippet.id}
+						className="agent-client-quoted-snippet-badge"
+						title={`[${snippet.sourceLabel}]\n${snippet.text}`}
+					>
+						<span className="agent-client-quoted-snippet-source">
+							{snippet.sourceLabel}
+						</span>
+						<span className="agent-client-quoted-snippet-preview">
+							&ldquo;{formatSnippetPreview(snippet.text, 30)}
+							&rdquo;
+						</span>
+					</span>
+				))}
+			</div>,
+		);
+	}
 
 	// Add auto-mention badge first if provided
 	if (autoMentionContext) {
@@ -229,11 +259,12 @@ function ContentBlock({
 			return <MarkdownRenderer text={content.text} plugin={plugin} />;
 
 		case "text_with_context":
-			// User messages with auto-mention context
+			// User messages with auto-mention context and/or quoted snippets
 			return (
 				<TextWithMentions
 					text={content.text}
 					autoMentionContext={content.autoMentionContext}
+					quotedSnippets={content.quotedSnippets}
 					plugin={plugin}
 				/>
 			);

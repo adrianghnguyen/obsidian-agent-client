@@ -10,7 +10,17 @@ import {
 	type MenuItem,
 } from "obsidian";
 
-import type { AttachedFile, ChatInputState, ChatMessage } from "../types/chat";
+import type {
+	AttachedFile,
+	ChatInputState,
+	ChatMessage,
+	SelectedChatSnippet,
+} from "../types/chat";
+import {
+	appendSelectedSnippet,
+	extractSelectionSnippet,
+	removeSelectedSnippet,
+} from "../services/chat-selection-context";
 import type { NoteMetadata } from "../services/vault-service";
 import { isSameDirectory } from "../utils/platform";
 import {
@@ -544,6 +554,27 @@ export const ChatPanel = React.memo(function ChatPanel({
 	const [attachedFiles, setAttachedFiles] = useState<AttachedFile[]>(
 		() => adoptedPlacement?.input?.files ?? [],
 	);
+	const [selectedSnippets, setSelectedSnippets] = useState<
+		SelectedChatSnippet[]
+	>(() => adoptedPlacement?.input?.selectedSnippets ?? []);
+	const selectedSnippetsRef = useRef<SelectedChatSnippet[]>([]);
+	selectedSnippetsRef.current = selectedSnippets;
+	const messageListContainerRef = useRef<HTMLDivElement | null>(null);
+
+	const handleAddSelectionSnippet = useCallback(
+		(snippet: Omit<SelectedChatSnippet, "id">) => {
+			setSelectedSnippets((prev) => appendSelectedSnippet(prev, snippet));
+		},
+		[],
+	);
+
+	const handleRemoveSelectionSnippet = useCallback((id: string) => {
+		setSelectedSnippets((prev) => removeSelectedSnippet(prev, id));
+	}, []);
+
+	const handleClearSelectedSnippets = useCallback(() => {
+		setSelectedSnippets([]);
+	}, []);
 
 	// Composer submits waiting for harness ready / turn idle (FIFO)
 	const [queuedSends, setQueuedSends] = useState<QueuedComposerSend[]>(
@@ -629,6 +660,7 @@ export const ChatPanel = React.memo(function ChatPanel({
 		embeddedConfig?.persist ? embeddedConfig.id : undefined,
 		() => queuedSendsRef.current.length > 0,
 		attachActiveNote,
+		handleClearSelectedSnippets,
 	);
 
 	const {
@@ -718,12 +750,17 @@ export const ChatPanel = React.memo(function ChatPanel({
 	);
 
 	const enqueueOrSendComposerPayload = useCallback(
-		async (text: string, files?: AttachedFile[]): Promise<boolean> => {
+		async (
+			text: string,
+			files?: AttachedFile[],
+			snippets?: SelectedChatSnippet[],
+		): Promise<boolean> => {
 			const result = resolveComposerSubmit(
 				queuedSendsRef.current,
 				text,
 				files,
 				composerFlushGates,
+				snippets,
 			);
 			if (result.kind === "empty") return false;
 			const sendNow =
@@ -734,6 +771,7 @@ export const ChatPanel = React.memo(function ChatPanel({
 					result.item.files.length > 0
 						? result.item.files
 						: undefined,
+					result.item.selectedSnippets,
 				);
 				return true;
 			}
@@ -1778,6 +1816,27 @@ export const ChatPanel = React.memo(function ChatPanel({
 	setActiveNoteOverrideRef.current =
 		suggestions.mentions.setActiveNoteOverride;
 
+	const captureCurrentChatSelection = useCallback((): boolean => {
+		const msgContainer = messageListContainerRef.current;
+		if (!msgContainer) return false;
+		const doc = msgContainer.ownerDocument ?? document;
+		const selection = doc.getSelection();
+		const snippet = extractSelectionSnippet(selection, msgContainer);
+		if (!snippet) return false;
+		handleAddSelectionSnippet(snippet);
+		selection?.removeAllRanges();
+		const chatRoot = containerElProp ?? containerRef.current;
+		const textarea = chatRoot?.querySelector<HTMLTextAreaElement>(
+			".agent-client-chat-input-textarea",
+		);
+		textarea?.focus();
+		return true;
+	}, [handleAddSelectionSnippet, containerElProp]);
+	const captureCurrentChatSelectionRef = useRef(
+		captureCurrentChatSelection,
+	);
+	captureCurrentChatSelectionRef.current = captureCurrentChatSelection;
+
 	useEffect(() => {
 		const workspace = plugin.app.workspace;
 		const ws = workspace as unknown as {
@@ -1883,6 +1942,14 @@ export const ChatPanel = React.memo(function ChatPanel({
 					});
 				},
 			),
+
+			ws.on(
+				"agent-client:add-selection-to-context",
+				(targetViewId?: string) => {
+					if (targetViewId && targetViewId !== viewId) return;
+					captureCurrentChatSelectionRef.current();
+				},
+			),
 		];
 
 		return () => {
@@ -1916,6 +1983,7 @@ export const ChatPanel = React.memo(function ChatPanel({
 				// Injected prompts are a fresh message — don't carry over any
 				// attachments already staged in this panel (#341/#6).
 				setAttachedFiles([]);
+				setSelectedSnippets([]);
 				if (autoSend) {
 					setInputValue("");
 					void enqueueOrSendComposerPayloadRef.current(prompt);
@@ -1988,6 +2056,7 @@ export const ChatPanel = React.memo(function ChatPanel({
 				await handleSendMessage(
 					taken.item.text,
 					taken.item.files.length > 0 ? taken.item.files : undefined,
+					taken.item.selectedSnippets,
 				);
 			} finally {
 				if (!cancelled) {
@@ -2007,11 +2076,26 @@ export const ChatPanel = React.memo(function ChatPanel({
 			void refreshLocalSlashCommands();
 		};
 
+		const handleContainerKeyDown = (e: KeyboardEvent) => {
+			if (
+				(e.metaKey || e.ctrlKey) &&
+				e.shiftKey &&
+				!e.altKey &&
+				e.key.toLowerCase() === "l"
+			) {
+				if (captureCurrentChatSelectionRef.current()) {
+					e.preventDefault();
+					e.stopPropagation();
+				}
+			}
+		};
+
 		const container = containerElProp ?? containerRef.current;
 		if (!container) return;
 
 		container.addEventListener("focus", handleFocus, true);
 		container.addEventListener("click", handleFocus);
+		container.addEventListener("keydown", handleContainerKeyDown);
 
 		// Set as active on mount (first opened view becomes active)
 		plugin.setLastActiveChatViewId(viewId);
@@ -2019,6 +2103,7 @@ export const ChatPanel = React.memo(function ChatPanel({
 		return () => {
 			container.removeEventListener("focus", handleFocus, true);
 			container.removeEventListener("click", handleFocus);
+			container.removeEventListener("keydown", handleContainerKeyDown);
 		};
 	}, [plugin, viewId, containerElProp, refreshLocalSlashCommands]);
 
@@ -2079,33 +2164,49 @@ export const ChatPanel = React.memo(function ChatPanel({
 			getInputState: () => ({
 				text: inputValueRef.current,
 				files: attachedFilesRef.current,
+				selectedSnippets: selectedSnippetsRef.current,
 			}),
 			setInputState: (state) => {
 				setInputValue(state.text);
 				setAttachedFiles(state.files);
+				setSelectedSnippets(state.selectedSnippets ?? []);
 			},
 			canSend: () => {
 				return hasComposerSendPayload(
 					inputValueRef.current,
 					attachedFilesRef.current,
+					selectedSnippetsRef.current,
 				);
 			},
 			sendMessage: async () => {
 				const currentInput = inputValueRef.current;
 				const currentFiles = attachedFilesRef.current;
-				if (!hasComposerSendPayload(currentInput, currentFiles)) {
+				const currentSnippets = selectedSnippetsRef.current;
+				if (
+					!hasComposerSendPayload(
+						currentInput,
+						currentFiles,
+						currentSnippets,
+					)
+				) {
 					return false;
 				}
 
 				const messageToSend = currentInput.trim();
 				const filesToSend =
 					currentFiles.length > 0 ? [...currentFiles] : undefined;
+				const snippetsToSend =
+					currentSnippets.length > 0
+						? [...currentSnippets]
+						: undefined;
 				setInputValue("");
 				setAttachedFiles([]);
+				setSelectedSnippets([]);
 
 				return enqueueOrSendComposerPayloadRef.current(
 					messageToSend,
 					filesToSend,
+					snippetsToSend,
 				);
 			},
 			cancelOperation: async () => {
@@ -2134,10 +2235,12 @@ export const ChatPanel = React.memo(function ChatPanel({
 					input: {
 						text: inputValueRef.current,
 						files: attachedFilesRef.current.slice(),
+						selectedSnippets: selectedSnippetsRef.current.slice(),
 					},
 					queuedSends: queuedSendsSnapshotRef.current.map((item) => ({
 						...item,
 						files: item.files.slice(),
+						selectedSnippets: item.selectedSnippets?.slice(),
 					})),
 					blockedReason,
 				};
@@ -2266,6 +2369,8 @@ export const ChatPanel = React.memo(function ChatPanel({
 			onForkFromMessage={(messageId) => {
 				void handleForkFromMessage(messageId);
 			}}
+			onAddSelectionContext={handleAddSelectionSnippet}
+			messageContainerRef={messageListContainerRef}
 		/>
 	);
 
@@ -2302,8 +2407,12 @@ export const ChatPanel = React.memo(function ChatPanel({
 			suggestions={suggestions}
 			plugin={plugin}
 			view={viewHost}
-			onSendMessage={async (content, attachments) => {
-				await enqueueOrSendComposerPayload(content, attachments);
+			onSendMessage={async (content, attachments, snippets) => {
+				await enqueueOrSendComposerPayload(
+					content,
+					attachments,
+					snippets,
+				);
 			}}
 			onStopGeneration={handleStopGeneration}
 			onRestoredMessageConsumed={handleRestoredMessageConsumed}
@@ -2354,6 +2463,9 @@ export const ChatPanel = React.memo(function ChatPanel({
 			agentUpdateNotification={agentUpdateNotification}
 			onClearAgentUpdate={handleClearAgentUpdate}
 			messages={messages}
+			selectedSnippets={selectedSnippets}
+			onRemoveSnippet={handleRemoveSelectionSnippet}
+			onClearSelectedSnippets={handleClearSelectedSnippets}
 		/>
 	);
 

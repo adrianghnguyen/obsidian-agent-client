@@ -12,7 +12,11 @@ import type {
 	SessionUsage,
 	SessionConfigOption,
 } from "../types/session";
-import type { AttachedFile, ChatMessage } from "../types/chat";
+import type {
+	AttachedFile,
+	ChatMessage,
+	SelectedChatSnippet,
+} from "../types/chat";
 import type { TraceVerbosity } from "../types/settings";
 import type { UseSuggestionsReturn } from "../hooks/useSuggestions";
 import type { QueuedComposerSend } from "../services/composer-send-queue";
@@ -241,10 +245,11 @@ export interface InputAreaProps {
 	plugin: AgentClientPlugin;
 	/** View instance for event registration */
 	view: IChatViewHost;
-	/** Callback to send a message with optional attachments */
+	/** Callback to send a message with optional attachments and quoted snippets */
 	onSendMessage: (
 		content: string,
 		attachments?: AttachedFile[],
+		selectedSnippets?: SelectedChatSnippet[],
 	) => Promise<void>;
 	/** Callback to stop the current generation */
 	onStopGeneration: () => Promise<void>;
@@ -296,6 +301,12 @@ export interface InputAreaProps {
 	onClearAgentUpdate: () => void;
 	/** Messages array for input history navigation */
 	messages: ChatMessage[];
+	/** Queued chat selection snippets */
+	selectedSnippets?: SelectedChatSnippet[];
+	/** Remove a queued chat selection snippet */
+	onRemoveSnippet?: (id: string) => void;
+	/** Clear all queued chat selection snippets */
+	onClearSelectedSnippets?: () => void;
 }
 
 /**
@@ -360,6 +371,9 @@ export function InputArea({
 	onClearAgentUpdate,
 	// Input history
 	messages,
+	selectedSnippets = [],
+	onRemoveSnippet,
+	onClearSelectedSnippets,
 }: InputAreaProps) {
 	const { mentions, commands: slashCommands } = suggestions;
 
@@ -857,27 +871,37 @@ export function InputArea({
 	 * Queue or send the current composer payload. Does not stop generation.
 	 */
 	const handleSend = useCallback(async () => {
-		if (!inputValue.trim() && attachedFiles.length === 0) return;
+		if (
+			!inputValue.trim() &&
+			attachedFiles.length === 0 &&
+			selectedSnippets.length === 0
+		)
+			return;
 
 		const messageToSend = inputValue.trim();
 		const filesToSend =
 			attachedFiles.length > 0 ? [...attachedFiles] : undefined;
+		const snippetsToSend =
+			selectedSnippets.length > 0 ? [...selectedSnippets] : undefined;
 
 		await stopVoiceListening({ restoreTranscript: false });
 
 		onInputChange("");
 		onAttachedFilesChange([]);
+		onClearSelectedSnippets?.();
 		setHintText(null);
 		setCommandText("");
 		resetHistory();
 
-		await onSendMessage(messageToSend, filesToSend);
+		await onSendMessage(messageToSend, filesToSend, snippetsToSend);
 	}, [
 		inputValue,
 		attachedFiles,
+		selectedSnippets,
 		onSendMessage,
 		onInputChange,
 		onAttachedFilesChange,
+		onClearSelectedSnippets,
 		resetHistory,
 		stopVoiceListening,
 	]);
@@ -1097,8 +1121,11 @@ export function InputArea({
 	);
 
 	// Send is allowed whenever there is a payload; ChatPanel queues if busy.
-	const isSendDisabled =
-		inputValue.trim() === "" && attachedFiles.length === 0;
+	const hasComposerContent =
+		inputValue.trim() !== "" ||
+		attachedFiles.length > 0 ||
+		selectedSnippets.length > 0;
+	const isSendDisabled = !hasComposerContent;
 
 	/**
 	 * Handle keyboard events in the textarea.
@@ -1314,6 +1341,8 @@ export function InputArea({
 					onRemoveFile={removeFile}
 					message={inputValue}
 					onRemoveMention={removeMention}
+					selectedSnippets={selectedSnippets}
+					onRemoveSnippet={onRemoveSnippet}
 				/>
 
 				{/* Inline voice controls (left) + Textarea with Hint Overlay */}
@@ -1376,9 +1405,7 @@ export function InputArea({
 				<InputToolbar
 					isSending={isSending}
 					isSendDisabled={isSendDisabled}
-					hasContent={
-						inputValue.trim() !== "" || attachedFiles.length > 0
-					}
+					hasContent={hasComposerContent}
 					queuesOnSend={
 						!isSessionReady ||
 						isSending ||

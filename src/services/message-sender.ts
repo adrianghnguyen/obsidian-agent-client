@@ -31,7 +31,9 @@ import type {
 	ImagePromptContent,
 	ResourcePromptContent,
 	ResourceLinkPromptContent,
+	SelectedChatSnippet,
 } from "../types/chat";
+import { formatSelectedSnippetsXml } from "./chat-selection-context";
 import {
 	extractMentionedNotes,
 	type IMentionService,
@@ -102,6 +104,9 @@ export interface PreparePromptInput {
 
 	/** Resolver for `[[wikilinks]]` inside note content; required when expandWikilinkContext=true */
 	wikilinkResolver?: IWikilinkResolver | null;
+
+	/** Quoted chat selection snippets queued in the composer */
+	selectedSnippets?: SelectedChatSnippet[];
 }
 
 /**
@@ -593,11 +598,24 @@ async function preparePromptWithEmbeddedContext(
 
 	const messageText = autoMentionPrefix + input.message;
 
+	const selectedSnippetBlocks: PromptContent[] =
+		input.selectedSnippets &&
+		input.selectedSnippets.length > 0 &&
+		!input.message.startsWith("/")
+			? [
+					{
+						type: "text" as const,
+						text: formatSelectedSnippetsXml(input.selectedSnippets),
+					},
+				]
+			: [];
+
 	const injectedBlocks: PromptContent[] = [
 		...systemBlocks,
 		...resourceBlocks,
 		...mentionedLinkBlocks,
 		...autoMentionBlocks,
+		...selectedSnippetBlocks,
 	];
 	const userBlocks: PromptContent[] = [
 		...(messageText ? [{ type: "text" as const, text: messageText }] : []),
@@ -693,6 +711,11 @@ async function preparePromptWithTextContext(
 		contextBlocks.push(
 			`<obsidian_system_instruction>\n${instruction}\n</obsidian_system_instruction>`,
 		);
+	}
+
+	// Build selected chat snippet context blocks
+	if (input.selectedSnippets && input.selectedSnippets.length > 0) {
+		contextBlocks.push(formatSelectedSnippetsXml(input.selectedSnippets));
 	}
 
 	const autoMentionPrefix = buildAutoMentionPrefix(

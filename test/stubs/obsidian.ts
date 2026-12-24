@@ -106,19 +106,47 @@ export class FuzzySuggestModal extends Modal {
 }
 
 /**
- * Minimal stub for Obsidian's Menu.
+ * Stub for Obsidian's Menu and MenuItem.
  */
+export class MenuItem {
+	title = "";
+	icon = "";
+	private callback: (() => void) | null = null;
+	setTitle(title: string): this {
+		this.title = title;
+		return this;
+	}
+	setIcon(icon: string): this {
+		this.icon = icon;
+		return this;
+	}
+	onClick(cb: () => void): this {
+		this.callback = cb;
+		return this;
+	}
+	triggerClick(): void {
+		this.callback?.();
+	}
+}
+
 export class Menu {
-	addItem(_cb: (item: unknown) => void): this {
+	items: MenuItem[] = [];
+	static lastOpened: Menu | null = null;
+	addItem(cb: (item: MenuItem) => void): this {
+		const item = new MenuItem();
+		cb(item);
+		this.items.push(item);
 		return this;
 	}
 	addSeparator(): this {
 		return this;
 	}
 	showAtPosition(_pos: { x: number; y: number }): this {
+		Menu.lastOpened = this;
 		return this;
 	}
 	showAtMouseEvent(_event: MouseEvent): this {
+		Menu.lastOpened = this;
 		return this;
 	}
 }

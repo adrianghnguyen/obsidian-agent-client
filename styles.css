@@ -5143,3 +5143,118 @@ body.agent-client-placement-dragging-floating .agent-client-floating-view-root {
 	height: 16px;
 }
 
+/* ============================================================
+   Chat selection -> response context (pill, composer chip, bubble)
+   ============================================================ */
+
+.agent-client-messages-shell button.agent-client-selection-pill {
+	position: absolute;
+	left: var(--ac-selection-pill-left, 8px);
+	top: var(--ac-selection-pill-top, 8px);
+	z-index: 20;
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	height: 28px;
+	padding: 0 10px;
+	margin: 0;
+	border-radius: 999px;
+	border: 1px solid var(--background-modifier-border-hover, var(--background-modifier-border));
+	background-color: var(--background-primary);
+	color: var(--text-normal);
+	box-shadow: var(--shadow-s, 0 2px 8px rgba(0, 0, 0, 0.16));
+	font-size: var(--font-ui-smaller);
+	font-weight: 500;
+	line-height: 1;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.agent-client-messages-shell button.agent-client-selection-pill:hover {
+	background-color: var(--background-modifier-hover);
+	border-color: var(--color-blue, var(--text-accent));
+	color: var(--text-normal);
+}
+
+.agent-client-selection-pill-icon {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	color: var(--color-blue, var(--text-accent));
+}
+
+.agent-client-selection-pill-icon svg {
+	width: 13px;
+	height: 13px;
+}
+
+.agent-client-composer-context-row button.agent-client-selection-chip {
+	background-color: var(--background-secondary) !important;
+	border: 1px solid var(--background-modifier-border) !important;
+	border-radius: var(--radius-s, 6px);
+	box-shadow: none !important;
+	height: 26px;
+	min-height: 26px;
+	padding: 0 8px !important;
+	max-width: 100%;
+	min-width: 0;
+}
+
+.agent-client-composer-context-row button.agent-client-selection-chip:hover {
+	border-color: var(--background-modifier-border-hover, var(--background-modifier-border)) !important;
+	background-color: var(--background-modifier-hover) !important;
+}
+
+.agent-client-selection-chip-icon {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	color: var(--color-blue, var(--text-accent));
+}
+
+.agent-client-selection-chip-icon svg {
+	width: 12px;
+	height: 12px;
+}
+
+.agent-client-selection-chip .agent-client-mention-badge {
+	color: var(--text-normal);
+	font-size: var(--font-ui-smaller);
+	max-width: min(260px, 55vw);
+}
+
+.agent-client-quoted-snippets-strip {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin-bottom: 6px;
+}
+
+.agent-client-quoted-snippet-badge {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	max-width: 100%;
+	padding: 2px 8px;
+	border-radius: var(--radius-s, 6px);
+	border: 1px solid var(--background-modifier-border);
+	background-color: var(--background-secondary);
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	line-height: 1.4;
+}
+
+.agent-client-quoted-snippet-source {
+	font-weight: 600;
+	color: var(--color-blue, var(--text-accent));
+	white-space: nowrap;
+}
+
+.agent-client-quoted-snippet-preview {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+

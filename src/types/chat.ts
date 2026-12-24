@@ -313,6 +313,12 @@ export interface ChatMessage {
  * - permission_request: Request for user approval
  * - terminal: Reference to a terminal session
  */
+export interface SelectedChatSnippet {
+	id: string;
+	text: string;
+	sourceLabel: string;
+}
+
 export type MessageContent =
 	| {
 			type: "text";
@@ -329,6 +335,7 @@ export type MessageContent =
 					toLine: number;
 				};
 			};
+			quotedSnippets?: SelectedChatSnippet[];
 	  }
 	| {
 			type: "agent_thought";
@@ -410,6 +417,8 @@ export interface ChatInputState {
 	text: string;
 	/** Attached files (images and non-image files) */
 	files: AttachedFile[];
+	/** Queued chat selection snippets */
+	selectedSnippets?: SelectedChatSnippet[];
 }
 /**
  * Prompt Content Types
