@@ -542,9 +542,13 @@ export interface FloatingWindowDefaultLayoutSettings {
 	floatingWindowDefaultPosition: FloatingWindowPoint | null;
 }
 
+export const FLOATING_WINDOW_TOP_INSET_MAX = 120;
+
 export interface ViewportSize {
 	width: number;
 	height: number;
+	/** Optional safe-area top inset (px) so the window clears Obsidian's top chrome. */
+	minTop?: number;
 }
 
 /** @deprecated Use FloatingWindowDefaultLayoutSettings. */
@@ -553,7 +557,7 @@ export type FloatingWindowLayoutSettings = FloatingWindowDefaultLayoutSettings;
 /**
  * Resolve floating-window size/position for open.
  * Priority: initialPosition (when passed) > device last > default > auto bottom-right.
- * Size: lastSize ?? defaultSize, then clamped to the viewport.
+ * Size: lastSize ?? defaultSize, then clamped to the viewport (respecting `minTop`).
  */
 export function resolveFloatingWindowLayout(
 	settings: FloatingWindowDefaultLayoutSettings,
@@ -564,12 +568,24 @@ export function resolveFloatingWindowLayout(
 		lastPosition: FloatingWindowPoint;
 	} | null,
 ): { size: FloatingWindowSize; position: FloatingWindowPoint } {
+	const safeMinTop = Math.max(
+		0,
+		Math.min(
+			viewport.minTop ?? 0,
+			FLOATING_WINDOW_TOP_INSET_MAX,
+			Math.max(0, viewport.height - FLOATING_WINDOW_SIZE_MIN.height),
+		),
+	);
 	const rawSize = clampFloatingWindowSize(
 		lastLayout?.lastSize ?? settings.floatingWindowDefaultSize,
 	);
+	const maxHeight = Math.max(
+		FLOATING_WINDOW_SIZE_MIN.height,
+		viewport.height - safeMinTop,
+	);
 	const size: FloatingWindowSize = {
 		width: Math.min(rawSize.width, viewport.width),
-		height: Math.min(rawSize.height, viewport.height),
+		height: Math.min(rawSize.height, maxHeight),
 	};
 
 	let x: number;
@@ -590,7 +606,7 @@ export function resolveFloatingWindowLayout(
 
 	const position: FloatingWindowPoint = {
 		x: Math.max(0, Math.min(x, viewport.width - size.width)),
-		y: Math.max(0, Math.min(y, viewport.height - size.height)),
+		y: Math.max(safeMinTop, Math.min(y, viewport.height - size.height)),
 	};
 
 	return { size, position };
