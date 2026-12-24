@@ -93,6 +93,8 @@ export interface MessageListProps {
 	hasActiveElicitation?: boolean;
 	/** Fork a message into a sibling chat. */
 	onForkFromMessage?: (messageId: string) => void;
+	/** Quick-reply callback (e.g. Approve button on feedback-requested plans). */
+	onQuickReply?: (text: string) => void;
 }
 
 /**
@@ -130,6 +132,7 @@ export function MessageList({
 	hasActivePermission,
 	hasActiveElicitation = false,
 	onForkFromMessage,
+	onQuickReply,
 }: MessageListProps) {
 	const showConnecting =
 		!isSessionReady && !isRestoringSession && sessionState !== "error";
@@ -762,6 +765,8 @@ export function MessageList({
 											onRespondElicitation
 										}
 										onFork={onForkFromMessage}
+										onQuickReply={onQuickReply}
+										isSending={isSending}
 										streamingMessageId={
 											isSending
 												? (messages[messages.length - 1]
@@ -789,6 +794,8 @@ export function MessageList({
 											onRespondElicitation
 										}
 										onFork={onForkFromMessage}
+										onQuickReply={onQuickReply}
+										isSending={isSending}
 										forkDisabled={
 											isSending &&
 											displayItem.message.id ===

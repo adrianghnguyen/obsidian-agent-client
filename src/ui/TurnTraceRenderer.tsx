@@ -60,6 +60,8 @@ interface TurnTraceRendererProps {
 	onFork?: (messageId: string) => void;
 	/** Message id that is still streaming, if any. */
 	streamingMessageId?: string | null;
+	onQuickReply?: (text: string) => void;
+	isSending?: boolean;
 }
 
 function noisyKindIconName(kind: string): string {
@@ -398,6 +400,8 @@ function TurnContentBlock({
 	traceVerbosity,
 	toolCallFailureAnalysis,
 	onApprovePermission,
+	onQuickReply,
+	isSending,
 }: {
 	content: MessageContent;
 	plugin: AgentClientPlugin;
@@ -409,6 +413,8 @@ function TurnContentBlock({
 		requestId: string,
 		optionId: string,
 	) => Promise<void>;
+	onQuickReply?: (text: string) => void;
+	isSending?: boolean;
 }) {
 	if (content.type === "agent_thought") {
 		return (
@@ -423,7 +429,14 @@ function TurnContentBlock({
 		return <MarkdownRenderer text={content.text} plugin={plugin} />;
 	}
 	if (content.type === "plan") {
-		return <PlanBlock content={content} plugin={plugin} />;
+		return (
+			<PlanBlock
+				content={content}
+				plugin={plugin}
+				onQuickReply={onQuickReply}
+				isSending={isSending}
+			/>
+		);
 	}
 	if (content.type === "tool_call") {
 		return (
@@ -435,6 +448,8 @@ function TurnContentBlock({
 				traceVerbosity={traceVerbosity}
 				toolCallFailureAnalysis={toolCallFailureAnalysis}
 				onApprovePermission={onApprovePermission}
+				onQuickReply={onQuickReply}
+				isSending={isSending}
 			/>
 		);
 	}
@@ -454,6 +469,8 @@ export const TurnTraceRenderer = React.memo(function TurnTraceRenderer({
 	onRespondElicitation,
 	onFork,
 	streamingMessageId,
+	onQuickReply,
+	isSending,
 }: TurnTraceRendererProps) {
 	const rows = collectVisibleTurnRows(segment, messages, traceVerbosity);
 	const assistantMessages = segment.assistantMessageIndices
@@ -550,13 +567,20 @@ export const TurnTraceRenderer = React.memo(function TurnTraceRenderer({
 							traceVerbosity="full"
 							toolCallFailureAnalysis={toolCallFailureAnalysis}
 							onApprovePermission={onApprovePermission}
+							onQuickReply={onQuickReply}
+							isSending={isSending}
 						/>
 					);
 				}
 				if (row.type === "plan") {
 					return (
 						<div key={`plan-${idx}`}>
-							<PlanBlock content={row.content} plugin={plugin} />
+							<PlanBlock
+								content={row.content}
+								plugin={plugin}
+								onQuickReply={onQuickReply}
+								isSending={isSending}
+							/>
 						</div>
 					);
 				}
@@ -582,6 +606,8 @@ export const TurnTraceRenderer = React.memo(function TurnTraceRenderer({
 							traceVerbosity={traceVerbosity}
 							toolCallFailureAnalysis={toolCallFailureAnalysis}
 							onApprovePermission={onApprovePermission}
+							onQuickReply={onQuickReply}
+							isSending={isSending}
 						/>
 					);
 				}
@@ -598,6 +624,8 @@ export const TurnTraceRenderer = React.memo(function TurnTraceRenderer({
 									toolCallFailureAnalysis
 								}
 								onApprovePermission={onApprovePermission}
+								onQuickReply={onQuickReply}
+								isSending={isSending}
 							/>
 						</div>
 					);

@@ -1,7 +1,17 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as React from "react";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+} from "@testing-library/react";
+import { mkdtemp, rm, writeFile } from "fs/promises";
+import { tmpdir } from "os";
+import { join } from "path";
+import { pathToFileURL } from "url";
 
 vi.mock("../src/ui/shared/MarkdownRenderer", () => ({
 	MarkdownRenderer: ({ text }: { text: string }) =>
@@ -13,8 +23,12 @@ import {
 	isExitPlanModeTool,
 	isPlanDocumentPath,
 	isPlanDocumentToolCall,
+	resolveLocalArtifactImages,
 } from "../src/utils/plan-documents";
 import { ToolCallBlock } from "../src/ui/ToolCallBlock";
+import { savePlanDocumentToVault } from "../src/ui/PlanDocumentBlock";
+import { MessageBubble } from "../src/ui/MessageBubble";
+import { TurnTraceRenderer } from "../src/ui/TurnTraceRenderer";
 import { ChatExporter } from "../src/services/chat-exporter";
 import type AgentClientPlugin from "../src/plugin";
 import type { ChatMessage, ToolCallMessageContent } from "../src/types/chat";
@@ -390,5 +404,248 @@ describe("ChatExporter plan document export", () => {
 		expect(md).toContain("> Body text");
 		expect(md).toContain("> [!plan] Plan\n> ## Step 1\n> Do it");
 		expect(md).not.toContain("```diff");
+	});
+});
+
+describe("resolveLocalArtifactImages", () => {
+	it("rewrites in-directory images (relative, file:///, Windows /C:/) to data URIs and blocks traversal", async () => {
+		const root = await mkdtemp(join(tmpdir(), "artifact-img-"));
+		const artifactDir = join(root, "brain");
+		const outsidePng = join(root, "secret.png");
+		const insidePng = join(artifactDir, "shot.png");
+		const bigPng = join(artifactDir, "huge.png");
+
+		const { mkdir } = await import("fs/promises");
+		await mkdir(artifactDir, { recursive: true });
+		const pngBytes = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+		await writeFile(outsidePng, pngBytes);
+		await writeFile(insidePng, pngBytes);
+		await writeFile(bigPng, Buffer.alloc(5 * 1024 * 1024 + 10));
+
+		try {
+			const artifactPath = join(artifactDir, "walkthrough.md");
+			const winSlashPath =
+				"/" + insidePng.replace(/\\/g, "/").replace(/^\/+/, "");
+			const fileUrl = pathToFileURL(insidePng).toString();
+
+			const md = [
+				"![rel](shot.png)",
+				`![file](${fileUrl})`,
+				`![winslash](${winSlashPath})`,
+				"![traversal](../secret.png)",
+				"![missing](missing.png)",
+				"![huge](huge.png)",
+				"![web](https://example.com/a.png)",
+			].join("\n");
+
+			const resolved = await resolveLocalArtifactImages(md, artifactPath);
+			const expectedDataUri = `data:image/png;base64,${pngBytes.toString("base64")}`;
+
+			expect(resolved).toContain(`![rel](${expectedDataUri})`);
+			expect(resolved).toContain(`![file](${expectedDataUri})`);
+			expect(resolved).toContain(`![winslash](${expectedDataUri})`);
+			expect(resolved).toContain("![traversal](../secret.png)");
+			expect(resolved).toContain("![missing](missing.png)");
+			expect(resolved).toContain("![huge](huge.png)");
+			expect(resolved).toContain("![web](https://example.com/a.png)");
+		} finally {
+			await rm(root, { recursive: true, force: true });
+		}
+	});
+});
+
+describe("PlanDocumentBlock header actions and prop threading", () => {
+	function makeVaultPlugin() {
+		const files = new Map<string, { path: string; content: string }>();
+		const folders = new Set<string>();
+		const openFile = vi.fn().mockResolvedValue(undefined);
+		const plugin = {
+			settings: {
+				displaySettings: {
+					showEmojis: false,
+					autoCollapseDiffs: false,
+					diffCollapseThreshold: 10,
+				},
+				exportSettings: {
+					defaultFolder: "Plans",
+					includeImages: false,
+					imageLocation: "obsidian",
+					imageCustomFolder: "",
+				},
+			},
+			app: {
+				vault: {
+					adapter: { basePath: "/vault" },
+					getAbstractFileByPath: (p: string) =>
+						files.get(p) ?? (folders.has(p) ? { path: p } : null),
+					createFolder: vi.fn(async (p: string) => {
+						folders.add(p);
+					}),
+					create: vi.fn(async (p: string, content: string) => {
+						const f = { path: p, content };
+						files.set(p, f);
+						return f;
+					}),
+				},
+				workspace: {
+					openLinkText: vi.fn(),
+					getLeaf: () => ({ openFile }),
+				},
+			},
+		} as unknown as AgentClientPlugin;
+		return { plugin, files, openFile };
+	}
+
+	it("supports Copy, collision-safe Save to vault, and Approve without collapsing", async () => {
+		const writeText = vi.fn().mockResolvedValue(undefined);
+		Object.defineProperty(navigator, "clipboard", {
+			value: { writeText },
+			configurable: true,
+		});
+
+		const { plugin, files, openFile } = makeVaultPlugin();
+		const onQuickReply = vi.fn();
+
+		const call: ToolCallMessageContent = {
+			type: "tool_call",
+			toolCallId: "tc-actions-1",
+			kind: "edit",
+			status: "completed",
+			title: "File /C:/Users/me/.gemini/antigravity-cli/brain/s1/plan.md",
+			rawInput: {
+				ArtifactMetadata: {
+					UserFacing: true,
+					RequestFeedback: true,
+					Summary: "Ready for review",
+				},
+				Content: "# Action Plan\n\n- Ship it",
+				Path: "C:\\Users\\me\\.gemini\\antigravity-cli\\brain\\s1\\plan.md",
+			},
+		};
+
+		const { container } = render(
+			React.createElement(ToolCallBlock, {
+				content: call,
+				plugin,
+				traceVerbosity: "compact",
+				toolCallFailureAnalysis: "lenient",
+				onQuickReply,
+				isSending: false,
+			}),
+		);
+
+		// Copy
+		fireEvent.click(screen.getByRole("button", { name: "Copy plan markdown" }));
+		expect(writeText).toHaveBeenCalledWith("# Action Plan\n\n- Ship it");
+		expect(
+			container.querySelector(".agent-client-plan-document-body"),
+		).not.toBeNull();
+
+		// Save to vault (collision-safe)
+		fireEvent.click(screen.getByRole("button", { name: "Save plan to vault" }));
+		await waitFor(() => {
+			expect(files.has("Plans/plan.md")).toBe(true);
+		});
+		expect(openFile).toHaveBeenCalledTimes(1);
+
+		fireEvent.click(screen.getByRole("button", { name: "Save plan to vault" }));
+		await waitFor(() => {
+			expect(files.has("Plans/plan_2.md")).toBe(true);
+		});
+		expect(openFile).toHaveBeenCalledTimes(2);
+		expect(
+			container.querySelector(".agent-client-plan-document-body"),
+		).not.toBeNull();
+
+		// Approve (fires once, disables, does not collapse)
+		const approveBtn = screen.getByRole<HTMLButtonElement>("button", {
+			name: "Approve plan",
+		});
+		expect(approveBtn.disabled).toBe(false);
+		fireEvent.click(approveBtn);
+		expect(onQuickReply).toHaveBeenCalledTimes(1);
+		expect(onQuickReply).toHaveBeenCalledWith("Approve");
+		expect(approveBtn.disabled).toBe(true);
+		expect(approveBtn.textContent).toBe("Approved");
+		expect(
+			container.querySelector(".agent-client-plan-document-body"),
+		).not.toBeNull();
+	});
+
+	it("savePlanDocumentToVault never overwrites existing notes", async () => {
+		const { plugin, files } = makeVaultPlugin();
+		const first = await savePlanDocumentToVault(plugin, "# One", "plan.md");
+		const second = await savePlanDocumentToVault(plugin, "# Two", "plan.md");
+		expect(first).toBe("Plans/plan.md");
+		expect(second).toBe("Plans/plan_2.md");
+		expect(files.get("Plans/plan.md")?.content).toBe("# One");
+		expect(files.get("Plans/plan_2.md")?.content).toBe("# Two");
+	});
+
+	it("threads onQuickReply and isSending through TurnTraceRenderer and MessageBubble", () => {
+		const { plugin } = makeVaultPlugin();
+		const onQuickReply = vi.fn();
+		const planCall: ToolCallMessageContent = {
+			type: "tool_call",
+			toolCallId: "tc-thread-1",
+			kind: "edit",
+			status: "completed",
+			title: "File /C:/Users/me/.gemini/antigravity-cli/brain/s1/plan.md",
+			rawInput: {
+				ArtifactMetadata: { UserFacing: true, RequestFeedback: true },
+				Content: "# Threaded Plan",
+				Path: "C:\\Users\\me\\.gemini\\antigravity-cli\\brain\\s1\\plan.md",
+			},
+		};
+		const messages: ChatMessage[] = [
+			{
+				id: "u1",
+				role: "user",
+				content: [{ type: "text", text: "Plan this" }],
+			},
+			{
+				id: "a1",
+				role: "assistant",
+				content: [planCall],
+			},
+		];
+
+		// MessageBubble (full mode)
+		const { unmount } = render(
+			React.createElement(MessageBubble, {
+				message: messages[1],
+				plugin,
+				traceVerbosity: "full",
+				toolCallFailureAnalysis: "lenient",
+				showLinkedNotesOnAssistantMessages: false,
+				onQuickReply,
+				isSending: true,
+			}),
+		);
+		const btnFull = screen.getByRole<HTMLButtonElement>("button", {
+			name: "Approve plan",
+		});
+		expect(btnFull.disabled).toBe(true);
+		unmount();
+
+		// TurnTraceRenderer (compact mode)
+		render(
+			React.createElement(TurnTraceRenderer, {
+				segment: {
+					turnId: "turn-0",
+					userMessageIndex: 0,
+					assistantMessageIndices: [1],
+				},
+				messages,
+				plugin,
+				traceVerbosity: "compact",
+				toolCallFailureAnalysis: "lenient",
+				showLinkedNotesOnAssistantMessages: false,
+				onQuickReply,
+				isSending: false,
+			}),
+		);
+		fireEvent.click(screen.getByRole("button", { name: "Approve plan" }));
+		expect(onQuickReply).toHaveBeenCalledWith("Approve");
 	});
 });

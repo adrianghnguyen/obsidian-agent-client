@@ -1671,6 +1671,49 @@ If your plugin does not need CSS, delete this file.
 	white-space: nowrap;
 }
 
+.agent-client-plan-document-actions {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	flex: 0 0 auto;
+}
+
+.agent-client-plan-document-action-btn {
+	padding: 2px 4px;
+	height: auto;
+	box-shadow: none;
+	background-color: transparent;
+	color: var(--text-muted);
+}
+
+.agent-client-plan-document-action-btn:hover:not(:disabled) {
+	color: var(--text-normal);
+	background-color: var(--background-modifier-hover);
+}
+
+.agent-client-plan-document-approve {
+	flex: 0 0 auto;
+	font-size: 11px;
+	font-weight: 500;
+	line-height: 1.4;
+	padding: 2px 8px;
+	height: auto;
+	border-radius: 4px;
+	box-shadow: none;
+	cursor: pointer;
+	color: var(--text-on-accent);
+	background-color: var(--interactive-accent);
+}
+
+.agent-client-plan-document-approve:hover:not(:disabled) {
+	background-color: var(--interactive-accent-hover);
+}
+
+.agent-client-plan-document-approve:disabled {
+	opacity: 0.6;
+	cursor: default;
+}
+
 .agent-client-plan-document-summary {
 	padding: 6px 12px;
 	font-size: 12px;
