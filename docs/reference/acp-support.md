@@ -44,7 +44,9 @@ Session updates the plugin can receive from agents via `session/update`.
 | `user_message_chunk` | ✅ Supported | Text only; used for session history replay |
 | `tool_call` | ✅ Supported | |
 | `tool_call_update` | ✅ Supported | |
-| `plan` | ✅ Supported | |
+| `plan` | ✅ Supported | Legacy task-list plan entries |
+| `plan_update` | ✅ Supported | Structured `items`, inline `markdown`, or `file` URI plans |
+| `plan_removed` | ✅ Supported | Removes a `plan_update` by `planId` |
 | `available_commands_update` | ✅ Supported | |
 | `current_mode_update` | ✅ Supported | |
 | `session_info_update` | ✅ Supported | |
@@ -58,6 +60,7 @@ Requests agents can make to the plugin.
 | Method | Status | Notes |
 |--------|--------|-------|
 | `session/request_permission` | ✅ Supported | |
+| `elicitation/create` | ✅ Supported | `form` mode (single/multi-select, string, number, boolean, `*_other`/`*_custom`); `url` mode declined |
 | `terminal/create` | ✅ Supported | |
 | `terminal/output` | ✅ Supported | |
 | `terminal/wait_for_exit` | ✅ Supported | |
@@ -109,5 +112,6 @@ ACP `session/prompt` is sequential: one prompt per session at a time. Nested/sub
 
 ## See Also
 
+- [ACP Protocol Behavior Tree](./acp-behavior-tree.md)
 - [Agent Client Protocol Specification](https://agentclientprotocol.com/)
 - [ACP Schema Reference](https://agentclientprotocol.com/protocol/schema)
