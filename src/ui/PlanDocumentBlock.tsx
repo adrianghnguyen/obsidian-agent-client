@@ -174,39 +174,44 @@ export function PlanDocumentBlock({
 		<div className="agent-client-plan-document">
 			<div
 				className="agent-client-plan-document-header"
-				role="button"
-				tabIndex={0}
-				aria-expanded={isExpanded}
 				onClick={() => setIsExpanded((v) => !v)}
-				onKeyDown={(e) => {
-					if (e.key === "Enter" || e.key === " ") {
-						e.preventDefault();
-						setIsExpanded((v) => !v);
-					}
-				}}
 			>
-				{showEmojis && (
-					<LucideIcon
-						name={iconName}
-						className="agent-client-plan-document-icon"
-					/>
-				)}
-				<span className="agent-client-plan-document-title">
-					{label ?? "Plan"}
-				</span>
-				{fileName && (
-					<span
-						className="agent-client-plan-document-path"
-						title={path}
-					>
-						{fileName}
+				<div
+					className="agent-client-plan-document-toggle"
+					role="button"
+					tabIndex={0}
+					aria-expanded={isExpanded}
+					aria-label={`Toggle ${label ?? "Plan"}${fileName ? ` (${fileName})` : ""}`}
+					onKeyDown={(e) => {
+						if (e.key === "Enter" || e.key === " ") {
+							e.preventDefault();
+							setIsExpanded((v) => !v);
+						}
+					}}
+				>
+					{showEmojis && (
+						<LucideIcon
+							name={iconName}
+							className="agent-client-plan-document-icon"
+						/>
+					)}
+					<span className="agent-client-plan-document-title">
+						{label ?? "Plan"}
 					</span>
-				)}
-				{requestFeedback && (
-					<span className="agent-client-plan-document-badge">
-						Feedback requested
-					</span>
-				)}
+					{fileName && (
+						<span
+							className="agent-client-plan-document-path"
+							title={path}
+						>
+							{fileName}
+						</span>
+					)}
+					{requestFeedback && (
+						<span className="agent-client-plan-document-badge">
+							Feedback requested
+						</span>
+					)}
+				</div>
 				<div
 					className="agent-client-plan-document-actions"
 					onClick={stopHeaderToggle}
