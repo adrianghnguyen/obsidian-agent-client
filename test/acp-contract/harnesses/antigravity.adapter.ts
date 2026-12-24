@@ -349,7 +349,7 @@ export const antigravityAdapter: AcpHarnessContractAdapter = {
 				} satisfies acp.SessionUpdate,
 			],
 			expectedCount: 2,
-			expectedLabel: "invoke_subagent",
+			expectedLabel: "2 subagents",
 		},
 	},
 };
