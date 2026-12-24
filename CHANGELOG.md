@@ -4,6 +4,14 @@ High-level overview of user-facing changes on this fork. Keep entries short — 
 
 ## [Unreleased]
 
+## 0.41.1-beta.1
+
+Anchor the floating "Add to context" selection pill at the end of the highlighted text instead of centered above the selection box.
+
+### Fixed
+
+- **Selection pill placement** — Positioned the floating `Add to context` pill directly below and right-aligned to the end of the highlighted block (skipping empty trailing rects, flipping above near the bottom edge, and clamping within the message pane), and tracked mouse releases outside the scroll area.
+
 ## 0.41.0
 
 Keyboard-driven Model & Effort selector with customizable hotkey, arrow navigation, and live hotkey tooltips.
