@@ -4,6 +4,15 @@ High-level overview of user-facing changes on this fork. Keep entries short — 
 
 ## [Unreleased]
 
+## 0.37.2-beta.1
+
+Prevent the floating chat window from sliding behind Obsidian's top navigation bar / titlebar and becoming hard to drag.
+
+### Fixed
+
+- **Floating window top safe-area inset** — Clamps floating window `y` (and oversized `height`) below the visible `.titlebar` / `.workspace-tab-header-container` chrome (`+ 4px` margin, capped at `120px`), auto-rescuing saved `y: 0` layouts on open and resize while ignoring collapsed sidebar tab headers.
+- **Electron drag-region isolation** — Added `-webkit-app-region: no-drag;` on `.agent-client-floating-window` so OS titlebar dragging cannot hijack drags on the floating window's header bar.
+
 ## 0.37.0
 
 Promote `0.37.0-beta.1` to stable.
