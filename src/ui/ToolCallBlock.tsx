@@ -10,11 +10,13 @@ import { LucideIcon } from "./shared/IconButton";
 import { MarkdownRenderer } from "./shared/MarkdownRenderer";
 import { toRelativePath } from "../utils/paths";
 import {
-	extractPlanMarkdownBody,
 	findCursorPlanBySessionId,
-	isCreatePlanTool,
-	isCursorPlanPath,
+	extractPlanMarkdownBody,
 } from "../utils/cursor-plans";
+import {
+	extractPlanDocumentInfo,
+	isPlanDocumentPath,
+} from "../utils/plan-documents";
 import {
 	extractSubagentDescriptors,
 	isSubagentToolCall,
@@ -99,6 +101,7 @@ export const ToolCallBlock = React.memo(function ToolCallBlock({
 		}
 	}, [status, childInFlight]);
 
+	const planDoc = useMemo(() => extractPlanDocumentInfo(content), [content]);
 	const commandText = extractToolCommand(rawInput);
 	const foldDetails = shouldFoldToolDetails({
 		kind,
@@ -106,6 +109,7 @@ export const ToolCallBlock = React.memo(function ToolCallBlock({
 		hasPermission: permissionRequest?.isActive === true,
 		verbosity: traceVerbosity,
 		rawInput,
+		isPlanDocument: planDoc !== null,
 	});
 	const [detailsExpanded, setDetailsExpanded] = useState(!foldDetails);
 
@@ -117,15 +121,7 @@ export const ToolCallBlock = React.memo(function ToolCallBlock({
 	const hideLocationsWhenFolded =
 		foldDetails && !detailsExpanded && traceVerbosity === "hidden";
 
-	const createPlan = isCreatePlanTool(title, rawInput);
-	const planDiffs = useMemo(
-		() =>
-			(toolContent ?? []).filter(
-				(item) => item.type === "diff" && isCursorPlanPath(item.path),
-			),
-		[toolContent],
-	);
-	const hasPlanDiff = planDiffs.length > 0;
+	const needsCursorDiskLookup = planDoc?.needsCursorDiskLookup === true;
 
 	// Cursor Create Plan often ships with empty tool content; the body lives
 	// in ~/.cursor/plans/*.plan.md tagged with the session id.
@@ -134,7 +130,7 @@ export const ToolCallBlock = React.memo(function ToolCallBlock({
 	>(null);
 
 	useEffect(() => {
-		if (!createPlan || hasPlanDiff || !sessionId) {
+		if (!needsCursorDiskLookup || !sessionId) {
 			setResolvedPlanMarkdown(null);
 			return;
 		}
@@ -164,7 +160,9 @@ export const ToolCallBlock = React.memo(function ToolCallBlock({
 		return () => {
 			cancelled = true;
 		};
-	}, [createPlan, hasPlanDiff, sessionId, status]);
+	}, [needsCursorDiskLookup, sessionId, status]);
+
+	const effectivePlanMarkdown = planDoc?.markdown ?? resolvedPlanMarkdown;
 
 	// Local state for selected option (for immediate UI feedback)
 	const [selectedOptionId, setSelectedOptionId] = useState<
@@ -366,17 +364,13 @@ export const ToolCallBlock = React.memo(function ToolCallBlock({
 						);
 					}
 					if (item.type === "diff") {
-						if (isCursorPlanPath(item.path)) {
-							return (
-								<PlanDocumentBlock
-									key={index}
-									markdown={extractPlanMarkdownBody(
-										item.newText,
-									)}
-									plugin={plugin}
-									path={item.path}
-								/>
-							);
+						if (
+							planDoc &&
+							(isPlanDocumentPath(item.path) ||
+								(planDoc.source === "antigravity" &&
+									item.path.toLowerCase().endsWith(".md")))
+						) {
+							return null;
 						}
 						return (
 							<DiffRenderer
@@ -396,6 +390,13 @@ export const ToolCallBlock = React.memo(function ToolCallBlock({
 					}
 					if (item.type === "content") {
 						if (!item.text.trim()) return null;
+						if (
+							planDoc?.markdown &&
+							extractPlanMarkdownBody(item.text) ===
+								planDoc.markdown
+						) {
+							return null;
+						}
 						return (
 							<div
 								key={index}
@@ -425,10 +426,14 @@ export const ToolCallBlock = React.memo(function ToolCallBlock({
 					return null;
 				})}
 
-			{showBody && createPlan && !hasPlanDiff && resolvedPlanMarkdown && (
+			{showBody && planDoc && effectivePlanMarkdown && (
 				<PlanDocumentBlock
-					markdown={resolvedPlanMarkdown}
+					markdown={effectivePlanMarkdown}
 					plugin={plugin}
+					path={planDoc.path}
+					label={planDoc.label}
+					summary={planDoc.summary}
+					requestFeedback={planDoc.requestFeedback}
 				/>
 			)}
 
@@ -494,21 +499,32 @@ export const ToolCallBlock = React.memo(function ToolCallBlock({
 });
 
 // ============================================================
-// Plan document (Cursor Plan mode)
+// Plan / artifact document (Antigravity, Cursor, Claude, generic plan.md)
 // ============================================================
 
 interface PlanDocumentBlockProps {
 	markdown: string;
 	plugin: AgentClientPlugin;
 	path?: string;
+	label?: string;
+	summary?: string;
+	requestFeedback?: boolean;
 }
 
-function PlanDocumentBlock({ markdown, plugin, path }: PlanDocumentBlockProps) {
-	// Expanded by default so Plan mode is readable without an extra click;
+function PlanDocumentBlock({
+	markdown,
+	plugin,
+	path,
+	label,
+	summary,
+	requestFeedback,
+}: PlanDocumentBlockProps) {
+	// Expanded by default so plan documents are readable without an extra click;
 	// header toggles collapse so long plans can be tucked away.
 	const [isExpanded, setIsExpanded] = useState(true);
 	if (!markdown.trim()) return null;
 	const showEmojis = plugin.settings.displaySettings.showEmojis;
+	const fileName = path ? path.replace(/\\/g, "/").split("/").pop() : undefined;
 
 	return (
 		<div className="agent-client-plan-document">
@@ -532,11 +548,19 @@ function PlanDocumentBlock({ markdown, plugin, path }: PlanDocumentBlockProps) {
 					/>
 				)}
 				<span className="agent-client-plan-document-title">
-					Plan document
+					{label ?? "Plan"}
 				</span>
-				{path && (
-					<span className="agent-client-plan-document-path">
-						{path.replace(/\\/g, "/").split("/").pop()}
+				{fileName && (
+					<span
+						className="agent-client-plan-document-path"
+						title={path}
+					>
+						{fileName}
+					</span>
+				)}
+				{requestFeedback && (
+					<span className="agent-client-plan-document-badge">
+						Feedback requested
 					</span>
 				)}
 				<LucideIcon
@@ -545,9 +569,16 @@ function PlanDocumentBlock({ markdown, plugin, path }: PlanDocumentBlockProps) {
 				/>
 			</div>
 			{isExpanded && (
-				<div className="agent-client-plan-document-body">
-					<MarkdownRenderer text={markdown} plugin={plugin} />
-				</div>
+				<>
+					{summary && (
+						<div className="agent-client-plan-document-summary">
+							{summary}
+						</div>
+					)}
+					<div className="agent-client-plan-document-body">
+						<MarkdownRenderer text={markdown} plugin={plugin} />
+					</div>
+				</>
 			)}
 		</div>
 	);

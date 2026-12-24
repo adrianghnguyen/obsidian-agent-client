@@ -1,8 +1,23 @@
-import { describe, expect, it } from "vitest";
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from "vitest";
+import * as React from "react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+
+vi.mock("../src/ui/shared/MarkdownRenderer", () => ({
+	MarkdownRenderer: ({ text }: { text: string }) =>
+		React.createElement("div", { className: "markdown-rendered" }, text),
+}));
+import { mkdtemp, rm, writeFile } from "fs/promises";
+import { tmpdir } from "os";
+import { join } from "path";
+import { pathToFileURL } from "url";
 import { applySingleUpdate } from "../src/services/message-state";
 import { ChatExporter } from "../src/services/chat-exporter";
+import { PlanBlock } from "../src/ui/PlanBlock";
 import type AgentClientPlugin from "../src/plugin";
 import type { ChatMessage } from "../src/types/chat";
+
+afterEach(cleanup);
 
 describe("native ACP plan updates and removal", () => {
 	it("updates named plans in place across turns and preserves unnamed v1 plans", () => {
@@ -191,5 +206,61 @@ describe("native ACP plan updates and removal", () => {
 		expect(md).toContain("> [!plan] Plan\n> Line 1\n> Line 2");
 		expect(md).toContain("[file:///vault/plan.md](file:///vault/plan.md)");
 		expect(md).toContain("> [!question] Question\n> - Which option?: Alpha");
+	});
+
+	it("renders outside-vault file plans inline on desktop and falls back when unreadable", async () => {
+		const dir = await mkdtemp(join(tmpdir(), "plan-block-"));
+		const planPath = join(dir, "plan.md");
+		await writeFile(planPath, "# Local Plan\n\n- Step A\n", "utf8");
+
+		const plugin = {
+			settings: { displaySettings: { showEmojis: false } },
+			app: {
+				vault: { adapter: { basePath: "/vault" } },
+				workspace: { openLinkText: vi.fn() },
+			},
+		} as unknown as AgentClientPlugin;
+
+		try {
+			const { container, rerender } = render(
+				React.createElement(PlanBlock, {
+					plugin,
+					content: {
+						type: "plan",
+						kind: "file",
+						uri: pathToFileURL(planPath).toString(),
+					},
+				}),
+			);
+
+			await waitFor(() => {
+				expect(
+					container.querySelector(".agent-client-plan-document-body"),
+				).not.toBeNull();
+			});
+			expect(screen.getByText("plan.md")).toBeTruthy();
+
+			const missingPath = join(dir, "missing.md");
+			rerender(
+				React.createElement(PlanBlock, {
+					plugin,
+					content: {
+						type: "plan",
+						kind: "file",
+						uri: pathToFileURL(missingPath).toString(),
+					},
+				}),
+			);
+
+			await waitFor(() => {
+				expect(
+					container.querySelector(
+						".agent-client-message-plan-file-path",
+					),
+				).not.toBeNull();
+			});
+		} finally {
+			await rm(dir, { recursive: true, force: true });
+		}
 	});
 });
