@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { defineAcpContractSuite } from "../suite";
 import { antigravityAdapter } from "./antigravity.adapter";
 import { claudeCodeAdapter } from "./claude-code.adapter";

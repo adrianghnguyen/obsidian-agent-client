@@ -342,14 +342,14 @@ export const antigravityAdapter: AcpHarnessContractAdapter = {
 					status: "completed",
 					rawInput: {
 						Subagents: [
-							{ Name: "reader-1", Task: "Inspect config" },
-							{ Name: "reader-2", Task: "Inspect tests" },
+							{ Role: "reader-1", TypeName: "reader", Prompt: "Inspect config" },
+							{ Role: "reader-2", TypeName: "reader", Prompt: "Inspect tests" },
 						],
 					},
 				} satisfies acp.SessionUpdate,
 			],
 			expectedCount: 2,
-			expectedLabel: "reader-1",
+			expectedLabel: "invoke_subagent",
 		},
 	},
 };
