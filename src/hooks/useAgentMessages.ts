@@ -16,6 +16,7 @@ import type {
 	ActivePermission,
 	ImagePromptContent,
 	ResourceLinkPromptContent,
+	SelectedChatSnippet,
 } from "../types/chat";
 import type { ChatSession, SessionUpdate } from "../types/session";
 import type { AcpClient } from "../acp/acp-client";
@@ -69,6 +70,8 @@ export interface SendMessageOptions {
 	resourceLinks?: ResourceLinkPromptContent[];
 	/** Whether this is the first message in the session */
 	isFirstMessage?: boolean;
+	/** Quoted chat selection snippets queued in the composer */
+	selectedSnippets?: SelectedChatSnippet[];
 }
 
 export interface UseAgentMessagesReturn {
@@ -450,6 +453,7 @@ export function useAgentMessages(
 							: undefined,
 					expandWikilinkContext: settings.expandWikilinkContext,
 					wikilinkResolver: vaultAccess,
+					selectedSnippets: options.selectedSnippets,
 				},
 				vaultAccess,
 				vaultAccess, // IMentionService (same object)
@@ -468,11 +472,17 @@ export function useAgentMessages(
 
 			const userMessageContent: MessageContent[] = [];
 
-			if (prepared.autoMentionContext) {
+			const hasQuotedSnippets = Boolean(
+				options.selectedSnippets && options.selectedSnippets.length > 0,
+			);
+			if (prepared.autoMentionContext || hasQuotedSnippets) {
 				userMessageContent.push({
 					type: "text_with_context",
 					text: content,
 					autoMentionContext: prepared.autoMentionContext,
+					quotedSnippets: hasQuotedSnippets
+						? options.selectedSnippets
+						: undefined,
 				});
 			} else {
 				userMessageContent.push({
