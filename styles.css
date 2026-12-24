@@ -1624,6 +1624,7 @@ If your plugin does not need CSS, delete this file.
 .agent-client-plan-document-header {
 	display: flex;
 	align-items: center;
+	flex-wrap: wrap;
 	gap: 6px;
 	padding: 6px 10px;
 	background-color: var(--background-secondary);
@@ -1635,6 +1636,14 @@ If your plugin does not need CSS, delete this file.
 
 .agent-client-plan-document-header:hover {
 	background-color: var(--background-modifier-hover);
+}
+
+.agent-client-plan-document-toggle {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	flex: 1 1 auto;
+	min-width: 0;
 }
 
 .agent-client-plan-document-icon svg {
@@ -1676,6 +1685,7 @@ If your plugin does not need CSS, delete this file.
 	align-items: center;
 	gap: 4px;
 	flex: 0 0 auto;
+	margin-left: auto;
 }
 
 .agent-client-plan-document-action-btn {
@@ -1691,13 +1701,14 @@ If your plugin does not need CSS, delete this file.
 	background-color: var(--background-modifier-hover);
 }
 
-.agent-client-plan-document-approve {
+.agent-client-plan-document-actions .agent-client-plan-document-approve {
 	flex: 0 0 auto;
 	font-size: 11px;
 	font-weight: 500;
 	line-height: 1.4;
 	padding: 2px 8px;
 	height: auto;
+	border: none;
 	border-radius: 4px;
 	box-shadow: none;
 	cursor: pointer;
@@ -1705,11 +1716,11 @@ If your plugin does not need CSS, delete this file.
 	background-color: var(--interactive-accent);
 }
 
-.agent-client-plan-document-approve:hover:not(:disabled) {
+.agent-client-plan-document-actions .agent-client-plan-document-approve:hover:not(:disabled) {
 	background-color: var(--interactive-accent-hover);
 }
 
-.agent-client-plan-document-approve:disabled {
+.agent-client-plan-document-actions .agent-client-plan-document-approve:disabled {
 	opacity: 0.6;
 	cursor: default;
 }
@@ -1724,7 +1735,6 @@ If your plugin does not need CSS, delete this file.
 
 .agent-client-plan-document-chevron {
 	flex: 0 0 auto;
-	margin-left: auto;
 	opacity: 0.7;
 }
 

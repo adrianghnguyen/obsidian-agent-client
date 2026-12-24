@@ -309,14 +309,23 @@ describe("ToolCallBlock plan document UI", () => {
 			container.querySelector(".agent-client-plan-document-body"),
 		).not.toBeNull();
 
-		// Collapsible header toggles body
+		// Collapsible header toggles body without nested button ARIA violation
 		const header = container.querySelector(
 			".agent-client-plan-document-header",
 		)!;
-		fireEvent.click(header);
+		const toggle = container.querySelector(
+			".agent-client-plan-document-toggle",
+		)!;
+		expect(header.getAttribute("role")).toBeNull();
+		expect(toggle.getAttribute("role")).toBe("button");
+		expect(toggle.getAttribute("aria-expanded")).toBe("true");
+		fireEvent.keyDown(toggle, { key: "Enter" });
+		expect(toggle.getAttribute("aria-expanded")).toBe("false");
 		expect(
 			container.querySelector(".agent-client-plan-document-body"),
 		).toBeNull();
+		fireEvent.click(toggle);
+		expect(toggle.getAttribute("aria-expanded")).toBe("true");
 	});
 
 	it("renders Claude ExitPlanMode expanded by default at hidden verbosity", () => {

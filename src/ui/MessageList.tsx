@@ -226,6 +226,15 @@ export function MessageList({
 	virtualizer.shouldAdjustScrollPositionOnItemSizeChange = () =>
 		!streamDownwardsRef.current && isAtBottomRef.current;
 
+	const prevTraceVerbosityRef = useRef(traceVerbosity);
+	useEffect(() => {
+		if (prevTraceVerbosityRef.current !== traceVerbosity) {
+			prevTraceVerbosityRef.current = traceVerbosity;
+			sizeCacheRef.current.clear();
+			virtualizer.measure();
+		}
+	}, [traceVerbosity, virtualizer]);
+
 	const totalVirtualSize = virtualizer.getTotalSize();
 
 	const getTurnItemStart = useCallback(
