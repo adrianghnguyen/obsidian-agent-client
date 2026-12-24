@@ -63,6 +63,9 @@ Covers native ACP plans and harness tool-emitted plan documents:
 - **L4:**
   - Rendered via `PlanBlock` or `ToolCallBlock` (`PlanDocumentBlock`) with `.agent-client-markdown-text-renderer` — **never** raw green `+` `.agent-client-diff-line` diffs.
   - Visible and expanded by default in `hidden`, `compact`, and `full`.
+  - **Local artifact image resolution (desktop):** `resolveLocalArtifactImages` rewrites `![alt](path)` inside the artifact file's own canonical directory (`realpath` prefix check, blocking `..` traversal) to `data:<mime>;base64,...` before `MarkdownRenderer`.
+  - **Header actions (`.agent-client-plan-document-actions`):** `Copy` (`.agent-client-plan-document-copy`) and collision-safe `Save to vault` (`.agent-client-plan-document-save`, creating `plan.md`, `plan_2.md`, ...) call `e.stopPropagation()` so clicking never collapses the card.
+  - **Feedback `Approve` shortcut:** When `RequestFeedback: true` and `onQuickReply` is wired (both sidebar and floating views), `.agent-client-plan-document-approve` sends `"Approve"` once, disables/marks `"Approved"`, and stays disabled while `isSending` is true; absent when `RequestFeedback` is false.
   - Exported in `ChatExporter` as readable markdown / `> [!plan]` callouts rather than raw diff blocks.
 
 ### 5. Interactive Questions / Elicitations
