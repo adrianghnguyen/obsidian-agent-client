@@ -116,6 +116,93 @@ describe("resolveFloatingWindowLayout", () => {
 		expect(position.x).toBe(VIEWPORT.width - 400);
 		expect(position.y).toBe(0);
 	});
+
+	it("rescues saved y=0 and negative positions below minTop", () => {
+		const { position } = resolveFloatingWindowLayout(
+			baseSettings(),
+			{ ...VIEWPORT, minTop: 44 },
+			null,
+			{
+				lastSize: { width: 400, height: 500 },
+				lastPosition: { x: 100, y: 0 },
+			},
+		);
+		expect(position).toEqual({ x: 100, y: 44 });
+
+		const negative = resolveFloatingWindowLayout(
+			baseSettings(),
+			{ ...VIEWPORT, minTop: 44 },
+			null,
+			{
+				lastSize: { width: 400, height: 500 },
+				lastPosition: { x: 100, y: -20 },
+			},
+		);
+		expect(negative.position).toEqual({ x: 100, y: 44 });
+	});
+
+	it("clamps oversized height to fit below minTop", () => {
+		const { size, position } = resolveFloatingWindowLayout(
+			baseSettings(),
+			{ ...VIEWPORT, minTop: 44 },
+			null,
+			{
+				lastSize: { width: 600, height: 4000 },
+				lastPosition: { x: 100, y: 0 },
+			},
+		);
+		expect(size.height).toBe(VIEWPORT.height - 44);
+		expect(position.y).toBe(44);
+	});
+
+	it("keeps mid-screen positions unchanged when minTop is set", () => {
+		const { position } = resolveFloatingWindowLayout(
+			baseSettings(),
+			{ ...VIEWPORT, minTop: 44 },
+			null,
+			{
+				lastSize: { width: 400, height: 500 },
+				lastPosition: { x: 150, y: 200 },
+			},
+		);
+		expect(position).toEqual({ x: 150, y: 200 });
+	});
+
+	it("caps minTop at 120 and degrades gracefully on tiny viewports", () => {
+		const capped = resolveFloatingWindowLayout(
+			baseSettings(),
+			{ ...VIEWPORT, minTop: 300 },
+			null,
+			{
+				lastSize: { width: 400, height: 500 },
+				lastPosition: { x: 100, y: 0 },
+			},
+		);
+		expect(capped.position.y).toBe(120);
+
+		const tight = resolveFloatingWindowLayout(
+			baseSettings(),
+			{ width: 800, height: 220, minTop: 44 },
+			null,
+			{
+				lastSize: { width: 400, height: 500 },
+				lastPosition: { x: 100, y: 0 },
+			},
+		);
+		expect(tight.size.height).toBe(200);
+		expect(tight.position.y).toBe(20);
+
+		const tiny = resolveFloatingWindowLayout(
+			baseSettings(),
+			{ width: 800, height: 150, minTop: 44 },
+			null,
+			{
+				lastSize: { width: 400, height: 500 },
+				lastPosition: { x: 100, y: 0 },
+			},
+		);
+		expect(tiny.position.y).toBe(0);
+	});
 });
 
 describe("migrateFloatingWindowLayoutFields", () => {

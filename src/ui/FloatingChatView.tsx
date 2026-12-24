@@ -31,7 +31,11 @@ import {
 import { VaultService } from "../services/vault-service";
 
 // Hooks imports
-import { resolveFloatingWindowLayout } from "../services/settings-normalizer";
+import {
+	FLOATING_WINDOW_SIZE_MIN,
+	FLOATING_WINDOW_TOP_INSET_MAX,
+	resolveFloatingWindowLayout,
+} from "../services/settings-normalizer";
 import { floatingWindowLocalLayoutsEqual } from "../services/floating-window-local-storage";
 import { useFloatingIdleOpacity } from "../hooks/useFloatingIdleOpacity";
 import { useLongPress } from "../hooks/useLongPress";
@@ -56,13 +60,57 @@ import {
 // Helpers
 // ============================================================
 
+const FLOATING_TOP_INSET_GAP = 4;
+
+/**
+ * Measure the bottom edge of Obsidian's top chrome (titlebar + tab header)
+ * so the floating window's drag handle never slides behind it.
+ * Uses querySelectorAll so a collapsed sidebar tab header cannot mask
+ * the visible main workspace tab bar.
+ */
+function getFloatingWindowTopInset(): number {
+	let topChrome = 0;
+	const selectors = [".titlebar", ".workspace-tab-header-container"];
+	for (const selector of selectors) {
+		for (const el of Array.from(document.querySelectorAll(selector))) {
+			const rect = el.getBoundingClientRect();
+			if (
+				rect.width > 0 &&
+				rect.height > 0 &&
+				rect.top >= 0 &&
+				rect.top <= 40
+			) {
+				topChrome = Math.max(topChrome, rect.bottom);
+			}
+		}
+	}
+	if (topChrome <= 0) return 0;
+	return Math.min(
+		FLOATING_WINDOW_TOP_INSET_MAX,
+		Math.ceil(topChrome) + FLOATING_TOP_INSET_GAP,
+	);
+}
+
 function clampSize(
 	width: number,
 	height: number,
+	minTop = getFloatingWindowTopInset(),
 ): { width: number; height: number } {
+	const safeMinTop = Math.max(
+		0,
+		Math.min(
+			minTop,
+			FLOATING_WINDOW_TOP_INSET_MAX,
+			Math.max(0, window.innerHeight - FLOATING_WINDOW_SIZE_MIN.height),
+		),
+	);
+	const maxHeight = Math.max(
+		FLOATING_WINDOW_SIZE_MIN.height,
+		window.innerHeight - safeMinTop,
+	);
 	return {
 		width: Math.min(width, window.innerWidth),
-		height: Math.min(height, window.innerHeight),
+		height: Math.min(height, maxHeight),
 	};
 }
 
@@ -71,10 +119,19 @@ function clampPosition(
 	y: number,
 	width: number,
 	height: number,
+	minTop = getFloatingWindowTopInset(),
 ): { x: number; y: number } {
+	const safeMinTop = Math.max(
+		0,
+		Math.min(
+			minTop,
+			FLOATING_WINDOW_TOP_INSET_MAX,
+			Math.max(0, window.innerHeight - FLOATING_WINDOW_SIZE_MIN.height),
+		),
+	);
 	return {
 		x: Math.max(0, Math.min(x, window.innerWidth - width)),
-		y: Math.max(0, Math.min(y, window.innerHeight - height)),
+		y: Math.max(safeMinTop, Math.min(y, window.innerHeight - height)),
 	};
 }
 
@@ -87,8 +144,9 @@ function fitToViewport(
 	position: { x: number; y: number };
 	size: { width: number; height: number };
 } {
-	const size = clampSize(width, height);
-	const position = clampPosition(x, y, size.width, size.height);
+	const minTop = getFloatingWindowTopInset();
+	const size = clampSize(width, height, minTop);
+	const position = clampPosition(x, y, size.width, size.height, minTop);
 	return { position, size };
 }
 
@@ -98,7 +156,11 @@ function getInitialFloatingLayout(
 ) {
 	return resolveFloatingWindowLayout(
 		plugin.settings,
-		{ width: window.innerWidth, height: window.innerHeight },
+		{
+			width: window.innerWidth,
+			height: window.innerHeight,
+			minTop: getFloatingWindowTopInset(),
+		},
 		initialPosition,
 		plugin.getFloatingWindowLocalLayout(),
 	);
@@ -896,6 +958,7 @@ function FloatingChatComponent({
 	});
 	const [isDragging, setIsDragging] = useState(false);
 	const dragOffset = useRef({ x: 0, y: 0 });
+	const dragMinTopRef = useRef(0);
 	const containerRef = useRef<HTMLDivElement | null>(null);
 
 	// Keep containerEl in sync after the object ref attaches.
@@ -1009,6 +1072,7 @@ function FloatingChatComponent({
 		(e: React.MouseEvent) => {
 			if (!containerRef.current) return;
 			setIsDragging(true);
+			dragMinTopRef.current = getFloatingWindowTopInset();
 			dragOffset.current = {
 				x: e.clientX - position.x,
 				y: e.clientY - position.y,
@@ -1026,6 +1090,7 @@ function FloatingChatComponent({
 					e.clientY - dragOffset.current.y,
 					size.width,
 					size.height,
+					dragMinTopRef.current,
 				),
 			);
 		};
@@ -1353,6 +1418,7 @@ function FloatingTabbedShellComponent({
 	});
 	const [isDragging, setIsDragging] = useState(false);
 	const dragOffset = useRef({ x: 0, y: 0 });
+	const dragMinTopRef = useRef(0);
 	const containerRef = useRef<HTMLDivElement | null>(null);
 	const [containerEl, setContainerEl] = useState<HTMLDivElement | null>(null);
 	const activeTabIdRef = useRef<string | null>(null);
@@ -1481,6 +1547,7 @@ function FloatingTabbedShellComponent({
 				return;
 			}
 			setIsDragging(true);
+			dragMinTopRef.current = getFloatingWindowTopInset();
 			dragOffset.current = {
 				x: e.clientX - position.x,
 				y: e.clientY - position.y,
@@ -1498,6 +1565,7 @@ function FloatingTabbedShellComponent({
 					e.clientY - dragOffset.current.y,
 					size.width,
 					size.height,
+					dragMinTopRef.current,
 				),
 			);
 		};
