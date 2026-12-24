@@ -332,21 +332,19 @@ export function createInProcessAcpHarness(
 		emitCursorTask(rawParams: unknown) {
 			if (!currentSessionId) return;
 			const parsed = parseCursorTaskParams(rawParams);
-			const call = cursorTaskToToolCall(parsed, "completed");
+			const call = cursorTaskToToolCall(parsed, currentSessionId);
 			handler.emitSessionUpdate({
-				type: "tool_call",
-				sessionId: currentSessionId,
 				...call,
+				sessionId: currentSessionId,
 			});
 		},
 		emitCursorCreatePlan(rawParams: unknown) {
 			if (!currentSessionId) return;
 			const parsed = parseCursorCreatePlanParams(rawParams);
-			const call = cursorCreatePlanToToolCall(parsed);
+			const call = cursorCreatePlanToToolCall(parsed, currentSessionId);
 			handler.emitSessionUpdate({
-				type: "tool_call",
-				sessionId: currentSessionId,
 				...call,
+				sessionId: currentSessionId,
 			});
 		},
 		async requestCursorAskQuestion(rawParams: unknown) {
