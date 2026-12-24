@@ -4,6 +4,15 @@ High-level overview of user-facing changes on this fork. Keep entries short — 
 
 ## [Unreleased]
 
+## 0.41.0
+
+Keyboard-driven Model & Effort selector with customizable hotkey, arrow navigation, and live hotkey tooltips.
+
+### Added
+
+- **Select model & effort command + hotkey tooltips** — Registered the `Select model & effort` command (`select-model-effort`) so you can open, step through, or close the Model/Effort picker from any focused chat panel, and surfaced your bound hotkey in the toolbar selector tooltip.
+- **Full arrow-key & Home/End picker navigation** — Added `ArrowUp`/`ArrowDown`, `Home`/`End`, and `ArrowLeft`/`Backspace` navigation across the unified two-step Model → Effort dropdown and standalone selectors, plus inline pin toggling with keyboard focus preservation.
+
 ## 0.40.0
 
 Quote selected text from any chat message, plan, or tool card directly into your next reply's context.
