@@ -107,15 +107,27 @@ export class VoiceInputModule {
 	// ── Plugin lifecycle ───────────────────────────────────────────
 
 	/** Register the command palette entry. */
-	registerCommands(): void {
+	registerCommands(options?: {
+		canToggle?: () => boolean;
+		getTargetViewId?: () => string | null;
+	}): void {
 		this.plugin.addCommand({
 			id: "voice-input-toggle",
 			name: "Toggle voice input",
-			callback: () => {
-				// InputArea listens and starts/stops the inline voice controls.
-				this.plugin.app.workspace.trigger(
-					"agent-client:voice-input-toggle",
-				);
+			checkCallback: (checking) => {
+				if (options?.canToggle && !options.canToggle()) {
+					return false;
+				}
+				if (!checking) {
+					// InputArea listens and starts/stops the inline voice controls.
+					const targetViewId =
+						options?.getTargetViewId?.() ?? undefined;
+					this.plugin.app.workspace.trigger(
+						"agent-client:voice-input-toggle",
+						targetViewId,
+					);
+				}
+				return true;
 			},
 		});
 	}

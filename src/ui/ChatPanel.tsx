@@ -2332,6 +2332,7 @@ export const ChatPanel = React.memo(function ChatPanel({
 
 	const inputAreaElement = (
 		<InputArea
+			viewId={viewId}
 			isSending={isSending}
 			isSessionReady={isSessionReady}
 			isRestoringSession={sessionHistory.loading}
