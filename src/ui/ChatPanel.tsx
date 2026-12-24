@@ -117,6 +117,7 @@ const EMPTY_COMMANDS: SlashCommand[] = [];
 import { ChatHeader } from "./ChatHeader";
 import { MessageList } from "./MessageList";
 import { InputArea } from "./InputArea";
+import type { ModelPickerHandle } from "./SearchableModelDropdown";
 import type { IChatViewHost } from "./view-host";
 
 // ============================================================================
@@ -1798,6 +1799,7 @@ export const ChatPanel = React.memo(function ChatPanel({
 	const handleSetConfigOptionRef = useRef(handleSetConfigOption);
 	const sessionModesRef = useRef(session.modes);
 	const sessionConfigOptionsRef = useRef(session.configOptions);
+	const modelPickerHandleRef = useRef<ModelPickerHandle | null>(null);
 	const attachActiveNoteRef = useRef(attachActiveNote);
 	const setActiveNoteOverrideRef = useRef(
 		suggestions.mentions.setActiveNoteOverride,
@@ -1948,6 +1950,20 @@ export const ChatPanel = React.memo(function ChatPanel({
 				(targetViewId?: string) => {
 					if (targetViewId && targetViewId !== viewId) return;
 					captureCurrentChatSelectionRef.current();
+				},
+			),
+
+			ws.on(
+				"agent-client:select-model-effort",
+				(targetViewId?: string) => {
+					if (targetViewId && targetViewId !== viewId) return;
+					if (modelPickerHandleRef.current) {
+						modelPickerHandleRef.current.toggleFromHotkey();
+					} else {
+						new Notice(
+							"This agent does not expose model or effort choices.",
+						);
+					}
 				},
 			),
 		];
@@ -2469,6 +2485,7 @@ export const ChatPanel = React.memo(function ChatPanel({
 			selectedSnippets={selectedSnippets}
 			onRemoveSnippet={handleRemoveSelectionSnippet}
 			onClearSelectedSnippets={handleClearSelectedSnippets}
+			modelPickerHandleRef={modelPickerHandleRef}
 		/>
 	);
 

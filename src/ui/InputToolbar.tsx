@@ -1,6 +1,6 @@
 import * as React from "react";
-const { useRef, useEffect, useCallback, useMemo } = React;
-import { setIcon, Menu } from "obsidian";
+const { useRef, useEffect, useCallback, useMemo, useState } = React;
+import { setIcon, Menu, Platform } from "obsidian";
 
 import {
 	flattenConfigSelectOptions,
@@ -27,8 +27,18 @@ import {
 	isModelConfigOption,
 	type PinnedModelDefault,
 } from "../services/pinned-model-defaults";
+import {
+	appendHotkeyHint,
+	formatCommandHotkey,
+	formatModeHotkeyHint,
+	SELECT_MODEL_EFFORT_COMMAND_ID,
+} from "../utils/hotkey-display";
+import type { HotkeyManagerLike } from "../voice-input/voice-hotkey";
 import { shouldSearchModelList } from "../utils/model-select-search";
-import { SearchableModelDropdown } from "./SearchableModelDropdown";
+import {
+	SearchableModelDropdown,
+	type ModelPickerHandle,
+} from "./SearchableModelDropdown";
 
 // ============================================================================
 // ToolbarDropdown — themed dropdown using Obsidian's Menu
@@ -66,6 +76,7 @@ interface ToolbarDropdownProps {
 	onChange: (value: string) => void;
 	className?: string;
 	modePill?: boolean;
+	getHotkeyHint?: () => string | undefined;
 }
 
 /**
@@ -81,9 +92,21 @@ function ToolbarDropdown({
 	onChange,
 	className,
 	modePill,
+	getHotkeyHint,
 }: ToolbarDropdownProps) {
 	const buttonRef = useRef<HTMLButtonElement>(null);
 	const chevronRef = useRef<HTMLSpanElement>(null);
+	const [hotkeyHint, setHotkeyHint] = useState<string | undefined>(() =>
+		getHotkeyHint?.(),
+	);
+
+	useEffect(() => {
+		setHotkeyHint(getHotkeyHint?.());
+	}, [getHotkeyHint]);
+
+	const refreshHotkeyHint = useCallback(() => {
+		setHotkeyHint(getHotkeyHint?.());
+	}, [getHotkeyHint]);
 
 	useEffect(() => {
 		if (chevronRef.current) {
@@ -149,12 +172,16 @@ function ToolbarDropdown({
 		.filter(Boolean)
 		.join(" ");
 
+	const displayTitle = appendHotkeyHint(title, hotkeyHint);
+
 	return (
 		<button
 			ref={buttonRef}
 			type="button"
 			className={wrapperClass}
-			title={title}
+			title={displayTitle}
+			onMouseEnter={refreshHotkeyHint}
+			onFocus={refreshHotkeyHint}
 			onClick={handleClick}
 		>
 			<span className="agent-client-toolbar-dropdown-label-area">
@@ -253,6 +280,9 @@ export interface InputToolbarProps {
 	traceVerbosity: TraceVerbosity;
 	onTraceVerbosityChange: (value: TraceVerbosity) => void;
 	usage?: SessionUsage;
+	modelPickerHandleRef?: React.MutableRefObject<ModelPickerHandle | null>;
+	onModelPickerHotkeyClose?: () => void;
+	hotkeyManager?: HotkeyManagerLike;
 }
 
 export function InputToolbar({
@@ -271,7 +301,24 @@ export function InputToolbar({
 	traceVerbosity,
 	onTraceVerbosityChange,
 	usage,
+	modelPickerHandleRef,
+	onModelPickerHotkeyClose,
+	hotkeyManager,
 }: InputToolbarProps) {
+	const getModelEffortHotkeyHint = useCallback(
+		() =>
+			formatCommandHotkey(
+				hotkeyManager,
+				SELECT_MODEL_EFFORT_COMMAND_ID,
+				Platform.isMacOS,
+			),
+		[hotkeyManager],
+	);
+
+	const getModeHotkeyHint = useCallback(
+		() => formatModeHotkeyHint(hotkeyManager, Platform.isMacOS),
+		[hotkeyManager],
+	);
 	const sendButtonRef = useRef<HTMLButtonElement>(null);
 	const stopButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -386,129 +433,157 @@ export function InputToolbar({
 
 			{/* Config Options (supersedes legacy mode/model selectors) */}
 			{configOptions && configOptions.length > 0 ? (
-				configOptions.map((option) => {
-					if (option.type !== "select") return null;
-					if (
-						combinedModelEffort &&
-						option.id === combinedModelEffort.effortId
-					) {
-						return null;
-					}
-					const data = buildSelectDropdownData(option);
-					if (!data) return null;
+				(() => {
+					let attachedModelHandle = false;
+					return configOptions.map((option) => {
+						if (option.type !== "select") return null;
+						if (
+							combinedModelEffort &&
+							option.id === combinedModelEffort.effortId
+						) {
+							return null;
+						}
+						const data = buildSelectDropdownData(option);
+						if (!data) return null;
 
-					const { items, label, title } = data;
-					const isModeOption =
-						option.category === "mode" ||
-						findModeConfigOption([option]) !== undefined;
-					const isModelOption = option.category === "model";
-					const isPinnableOption =
-						isModelConfigOption(option) ||
-						isEffortConfigOption(option);
-					const selectorClass = option.category
-						? `agent-client-config-selector-${option.category}`
-						: undefined;
-					const dropdownProps = {
-						key: option.id,
-						label,
-						title,
-						items,
-						currentValue: option.currentValue,
-						onChange: (value: string) => {
-							onConfigOptionChange?.(option.id, value);
-						},
-						className: selectorClass,
-					};
+						const { items, label, title } = data;
+						const isModeOption =
+							option.category === "mode" ||
+							findModeConfigOption([option]) !== undefined;
+						const isModelOption = option.category === "model";
+						const isPinnableOption =
+							isModelConfigOption(option) ||
+							isEffortConfigOption(option);
+						const selectorClass = option.category
+							? `agent-client-config-selector-${option.category}`
+							: undefined;
+						const dropdownProps = {
+							key: option.id,
+							label,
+							title,
+							items,
+							currentValue: option.currentValue,
+							onChange: (value: string) => {
+								onConfigOptionChange?.(option.id, value);
+							},
+							className: selectorClass,
+						};
 
-					if (
-						combinedModelEffort &&
-						option.id === combinedModelEffort.modelId
-					) {
-						const { effortOption, effortData } =
-							combinedModelEffort;
-						return (
-							<SearchableModelDropdown
-								{...dropdownProps}
-								searchable={shouldSearchModelList(
-									true,
-									items.length,
-								)}
-								pinnedValue={getPinnedValueForOption(
-									pinnedModelDefault,
-									option,
-								)}
-								onTogglePin={
-									onTogglePinConfigOption
-										? (value) =>
-												onTogglePinConfigOption(
-													option,
-													value,
-												)
-										: undefined
-								}
-								secondary={{
-									label: effortData.label,
-									title: effortData.title,
-									items: effortData.items,
-									currentValue: effortOption.currentValue,
-									onChange: (value: string) => {
-										onConfigOptionChange?.(
-											effortOption.id,
-											value,
-										);
-									},
-									pinnedValue: getPinnedValueForOption(
+						if (
+							combinedModelEffort &&
+							option.id === combinedModelEffort.modelId
+						) {
+							const { effortOption, effortData } =
+								combinedModelEffort;
+							const handleProps = !attachedModelHandle
+								? {
+										hotkeyHandleRef: modelPickerHandleRef,
+										onHotkeyClose: onModelPickerHotkeyClose,
+										getHotkeyHint: getModelEffortHotkeyHint,
+									}
+								: {};
+							attachedModelHandle = true;
+							return (
+								<SearchableModelDropdown
+									{...dropdownProps}
+									{...handleProps}
+									searchable={shouldSearchModelList(
+										true,
+										items.length,
+									)}
+									pinnedValue={getPinnedValueForOption(
 										pinnedModelDefault,
-										effortOption,
-									),
-									onTogglePin: onTogglePinConfigOption
-										? (value) =>
-												onTogglePinConfigOption(
-													effortOption,
-													value,
-												)
-										: undefined,
-								}}
-							/>
-						);
-					}
+										option,
+									)}
+									onTogglePin={
+										onTogglePinConfigOption
+											? (value) =>
+													onTogglePinConfigOption(
+														option,
+														value,
+													)
+											: undefined
+									}
+									secondary={{
+										label: effortData.label,
+										title: effortData.title,
+										items: effortData.items,
+										currentValue: effortOption.currentValue,
+										onChange: (value: string) => {
+											onConfigOptionChange?.(
+												effortOption.id,
+												value,
+											);
+										},
+										pinnedValue: getPinnedValueForOption(
+											pinnedModelDefault,
+											effortOption,
+										),
+										onTogglePin: onTogglePinConfigOption
+											? (value) =>
+													onTogglePinConfigOption(
+														effortOption,
+														value,
+													)
+											: undefined,
+									}}
+								/>
+							);
+						}
 
-					if (isPinnableOption) {
+						if (isPinnableOption) {
+							const handleProps = !attachedModelHandle
+								? {
+										hotkeyHandleRef: modelPickerHandleRef,
+										onHotkeyClose: onModelPickerHotkeyClose,
+										getHotkeyHint: getModelEffortHotkeyHint,
+									}
+								: {};
+							attachedModelHandle = true;
+							return (
+								<SearchableModelDropdown
+									{...dropdownProps}
+									{...handleProps}
+									searchable={shouldSearchModelList(
+										isModelOption,
+										items.length,
+									)}
+									pinnedValue={getPinnedValueForOption(
+										pinnedModelDefault,
+										option,
+									)}
+									onTogglePin={
+										onTogglePinConfigOption
+											? (value) =>
+													onTogglePinConfigOption(
+														option,
+														value,
+													)
+											: undefined
+									}
+								/>
+							);
+						}
+
+						if (
+							shouldSearchModelList(isModelOption, items.length)
+						) {
+							return (
+								<SearchableModelDropdown {...dropdownProps} />
+							);
+						}
+
 						return (
-							<SearchableModelDropdown
+							<ToolbarDropdown
 								{...dropdownProps}
-								searchable={shouldSearchModelList(
-									isModelOption,
-									items.length,
-								)}
-								pinnedValue={getPinnedValueForOption(
-									pinnedModelDefault,
-									option,
-								)}
-								onTogglePin={
-									onTogglePinConfigOption
-										? (value) =>
-												onTogglePinConfigOption(
-													option,
-													value,
-												)
-										: undefined
+								modePill={isModeOption}
+								getHotkeyHint={
+									isModeOption ? getModeHotkeyHint : undefined
 								}
 							/>
 						);
-					}
-
-					if (shouldSearchModelList(isModelOption, items.length)) {
-						return <SearchableModelDropdown {...dropdownProps} />;
-					}
-
-					return (
-						<ToolbarDropdown
-							{...dropdownProps}
-							modePill={isModeOption}
-						/>
-					);
-				})
+					});
+				})()
 			) : (
 				<>
 					{modes &&
@@ -525,6 +600,7 @@ export function InputToolbar({
 								currentValue={modes.currentModeId ?? undefined}
 								onChange={onModeChange}
 								modePill
+								getHotkeyHint={getModeHotkeyHint}
 							/>
 						)}
 				</>

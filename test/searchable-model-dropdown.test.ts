@@ -1,8 +1,17 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as React from "react";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { SearchableModelDropdown } from "../src/ui/SearchableModelDropdown";
+import {
+	act,
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+} from "@testing-library/react";
+import {
+	SearchableModelDropdown,
+	type ModelPickerHandle,
+} from "../src/ui/SearchableModelDropdown";
 import type { ModelSelectItem } from "../src/utils/model-select-search";
 
 afterEach(cleanup);
@@ -359,5 +368,253 @@ describe("SearchableModelDropdown", () => {
 		expect(screen.queryByRole("dialog")).toBeNull();
 		expect(document.activeElement).toBe(pinnedTrigger);
 		expect(onEffortChange).toHaveBeenCalledTimes(1);
+	});
+
+	it("toggles via hotkey handle, navigates non-searchable models with arrows, and calls onHotkeyClose", () => {
+		const onModelChange = vi.fn();
+		const onEffortChange = vi.fn();
+		const onHotkeyClose = vi.fn();
+		const handleRef: React.MutableRefObject<ModelPickerHandle | null> = {
+			current: null,
+		};
+
+		const shortModels: ModelSelectItem[] = [
+			{ value: "m1", label: "Model One" },
+			{ value: "m2", label: "Model Two" },
+			{ value: "m3", label: "Model Three" },
+		];
+
+		render(
+			React.createElement(SearchableModelDropdown, {
+				label: "Model One",
+				title: "Model",
+				items: shortModels,
+				currentValue: "m1",
+				onChange: onModelChange,
+				searchable: false,
+				hotkeyHandleRef: handleRef,
+				onHotkeyClose,
+				secondary: {
+					label: "Low",
+					title: "Thinking Level",
+					items: [
+						{ value: "low", label: "Low" },
+						{ value: "high", label: "High" },
+					],
+					currentValue: "low",
+					onChange: onEffortChange,
+				},
+			}),
+		);
+
+		act(() => {
+			handleRef.current?.toggleFromHotkey();
+		});
+		expect(screen.getByRole("dialog", { name: "Model" })).toBeTruthy();
+		expect(document.activeElement?.getAttribute("data-option-value")).toBe(
+			"m1",
+		);
+
+		// Down moves to m2, Right advances to Step 2
+		fireEvent.keyDown(document.activeElement as HTMLElement, {
+			key: "ArrowDown",
+		});
+		expect(document.activeElement?.getAttribute("data-option-value")).toBe(
+			"m2",
+		);
+		fireEvent.keyDown(document.activeElement as HTMLElement, {
+			key: "ArrowRight",
+		});
+		expect(onModelChange).toHaveBeenCalledWith("m2");
+		expect(
+			screen.getByRole("dialog", { name: "Thinking Level" }),
+		).toBeTruthy();
+
+		// Down moves from Low to High; click (Enter on focused button) applies & calls onHotkeyClose
+		fireEvent.keyDown(document.activeElement as HTMLElement, {
+			key: "ArrowDown",
+		});
+		expect(document.activeElement?.getAttribute("data-option-value")).toBe(
+			"high",
+		);
+		fireEvent.click(document.activeElement as HTMLElement);
+		expect(onEffortChange).toHaveBeenCalledWith("high");
+		expect(onHotkeyClose).toHaveBeenCalledTimes(1);
+		expect(screen.queryByRole("dialog")).toBeNull();
+
+		// Re-open via hotkey and toggle off via hotkey → calls onHotkeyClose
+		act(() => {
+			handleRef.current?.toggleFromHotkey();
+		});
+		expect(screen.getByRole("dialog", { name: "Model" })).toBeTruthy();
+		act(() => {
+			handleRef.current?.toggleFromHotkey();
+		});
+		expect(screen.queryByRole("dialog")).toBeNull();
+		expect(onHotkeyClose).toHaveBeenCalledTimes(2);
+	});
+
+	it("supports searchable hotkey flow with ArrowRight guard while typing and Escape focus return", () => {
+		const onModelChange = vi.fn();
+		const onEffortChange = vi.fn();
+		const onHotkeyClose = vi.fn();
+		const handleRef: React.MutableRefObject<ModelPickerHandle | null> = {
+			current: null,
+		};
+
+		render(
+			React.createElement(SearchableModelDropdown, {
+				label: "Claude Sonnet",
+				title: "Model",
+				items,
+				currentValue: "model-3",
+				onChange: onModelChange,
+				hotkeyHandleRef: handleRef,
+				onHotkeyClose,
+				secondary: {
+					label: "Low",
+					title: "Effort",
+					items: [
+						{ value: "low", label: "Low" },
+						{ value: "high", label: "High" },
+					],
+					currentValue: "low",
+					onChange: onEffortChange,
+				},
+			}),
+		);
+
+		act(() => {
+			handleRef.current?.toggleFromHotkey();
+		});
+		const search = screen.getByLabelText("Search models");
+		expect(document.activeElement).toBe(search);
+
+		// Empty query: Down highlights model-4 (Claude Opus), Right advances
+		fireEvent.keyDown(search, { key: "ArrowDown" });
+		fireEvent.keyDown(search, { key: "ArrowRight" });
+		expect(onModelChange).toHaveBeenCalledWith("model-4");
+		expect(screen.getByRole("dialog", { name: "Effort" })).toBeTruthy();
+
+		// ArrowLeft returns to Step 1
+		fireEvent.keyDown(document.activeElement as HTMLElement, {
+			key: "ArrowLeft",
+		});
+		const searchAgain = screen.getByLabelText("Search models");
+		expect(searchAgain).toBeTruthy();
+
+		// With non-empty query, ArrowRight must NOT hijack cursor movement
+		fireEvent.change(searchAgain, { target: { value: "sonnet" } });
+		fireEvent.keyDown(searchAgain, { key: "ArrowRight" });
+		expect(screen.queryByRole("dialog", { name: "Effort" })).toBeNull();
+		expect(screen.getByLabelText("Search models")).toBeTruthy();
+
+		// Escape cancels and calls onHotkeyClose
+		fireEvent.keyDown(searchAgain, { key: "Escape" });
+		expect(screen.queryByRole("dialog")).toBeNull();
+		expect(onHotkeyClose).toHaveBeenCalledTimes(1);
+	});
+
+	it("closes cleanly on single-step model hotkey Enter and refreshes hotkey tooltip on hover", () => {
+		let boundHint: string | undefined = "Ctrl+Shift+M";
+		const onChange = vi.fn();
+		const onHotkeyClose = vi.fn();
+		const handleRef: React.MutableRefObject<ModelPickerHandle | null> = {
+			current: null,
+		};
+
+		render(
+			React.createElement(SearchableModelDropdown, {
+				label: "Model 0",
+				title: "Model",
+				items,
+				currentValue: "model-0",
+				onChange,
+				hotkeyHandleRef: handleRef,
+				onHotkeyClose,
+				getHotkeyHint: () => boundHint,
+			}),
+		);
+
+		const trigger = screen.getByTitle("Model (Ctrl+Shift+M)");
+		boundHint = "Alt+M";
+		fireEvent.mouseEnter(trigger);
+		expect(trigger.getAttribute("title")).toBe("Model (Alt+M)");
+
+		boundHint = undefined;
+		fireEvent.mouseEnter(trigger);
+		expect(trigger.getAttribute("title")).toBe("Model");
+
+		act(() => {
+			handleRef.current?.toggleFromHotkey();
+		});
+		const search = screen.getByLabelText("Search models");
+		fireEvent.keyDown(search, { key: "Enter" });
+		expect(screen.queryByRole("dialog")).toBeNull();
+		expect(onHotkeyClose).toHaveBeenCalledTimes(1);
+	});
+
+	it("calls onHotkeyClose when secondary options disappear asynchronously during Step 2", () => {
+		const onHotkeyClose = vi.fn();
+		const handleRef: React.MutableRefObject<ModelPickerHandle | null> = {
+			current: null,
+		};
+
+		const { rerender } = render(
+			React.createElement(SearchableModelDropdown, {
+				label: "Gemini Hydrogen",
+				title: "Model",
+				items: [
+					{ value: "h", label: "Gemini Hydrogen" },
+					{ value: "orch", label: "Orchestrator (Neon)" },
+				],
+				currentValue: "h",
+				onChange: vi.fn(),
+				searchable: false,
+				hotkeyHandleRef: handleRef,
+				onHotkeyClose,
+				secondary: {
+					label: "High",
+					title: "Thinking Level",
+					items: [{ value: "high", label: "High" }],
+					currentValue: "high",
+					onChange: vi.fn(),
+				},
+			}),
+		);
+
+		act(() => {
+			handleRef.current?.toggleFromHotkey();
+		});
+		fireEvent.keyDown(document.activeElement as HTMLElement, {
+			key: "ArrowDown",
+		});
+		fireEvent.keyDown(document.activeElement as HTMLElement, {
+			key: "ArrowRight",
+		});
+		expect(
+			screen.getByRole("dialog", { name: "Thinking Level" }),
+		).toBeTruthy();
+
+		// Simulate ACP config_option_update returning a model with no effort option
+		rerender(
+			React.createElement(SearchableModelDropdown, {
+				label: "Orchestrator (Neon)",
+				title: "Model",
+				items: [
+					{ value: "h", label: "Gemini Hydrogen" },
+					{ value: "orch", label: "Orchestrator (Neon)" },
+				],
+				currentValue: "orch",
+				onChange: vi.fn(),
+				searchable: false,
+				hotkeyHandleRef: handleRef,
+				onHotkeyClose,
+				secondary: undefined,
+			}),
+		);
+
+		expect(screen.queryByRole("dialog")).toBeNull();
+		expect(onHotkeyClose).toHaveBeenCalledTimes(1);
 	});
 });
