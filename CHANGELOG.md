@@ -4,6 +4,19 @@ High-level overview of user-facing changes on this fork. Keep entries short — 
 
 ## [Unreleased]
 
+## 0.38.0-beta.1
+
+Unified two-step Model → Thinking Level selector and hold-`×` unpin-and-close for pinned floating chat tabs.
+
+### Changed
+
+- **Unified Model & Effort selector** — When an agent exposes both a model and an effort/thinking-level selector, the toolbar combines them into a single `<Model> · <Effort>` chip. Picking a model transitions straight to the effort step (with a `← <Model>` back header and `ArrowLeft`/`Backspace` navigation), while keeping independent per-row pins and honest partial-pin vs. full-pin indicators.
+- **Hold `×` to unpin and close pinned floating tabs** — Holding the `×` button on a pinned floating chat tab arms it (red pill and ring) and unpins + closes the session on release. Removed long-press-to-close from the tab body so pausing before a dock drag never accidentally closes or unpins a tab.
+
+### Fixed
+
+- **Tab close keyboard & button styling polish** — Pressing `Enter`/`Space` on an unpinned tab's `×` closes it, short-clicking or pressing `Enter`/`Space` on a pinned tab's `×` shows a hold-to-unpin-and-close hint, and armed/back/close button styles now override Obsidian's default button box-shadow and background cleanly.
+
 ## 0.37.4
 
 Promote `0.37.4-beta.2` to stable.
