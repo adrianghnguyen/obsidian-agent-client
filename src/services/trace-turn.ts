@@ -7,8 +7,8 @@ import type { ChatMessage, MessageContent, ToolCallMessageContent } from "../typ
 import type { TraceVerbosity } from "../types/settings";
 import {
 	groupTraceContent,
-	isCreatePlanToolContent,
 	isHiddenTraceItem,
+	isPlanDocumentContent,
 	type HiddenTraceItem,
 	type TraceContentGroup,
 } from "./trace-verbosity";
@@ -101,7 +101,7 @@ export function pickFinalThoughtIndex(contents: MessageContent[]): number | null
 			content.type === "tool_call" &&
 			content.kind === "think" &&
 			content.status === "completed" &&
-			!isCreatePlanToolContent(content)
+			!isPlanDocumentContent(content)
 		) {
 			return i;
 		}
@@ -160,7 +160,7 @@ function pushVisibleExtras(rows: TurnRow[], contents: MessageContent[]): void {
 			rows.push({ type: "plan", content });
 		} else if (
 			content.type === "tool_call" &&
-			isCreatePlanToolContent(content)
+			isPlanDocumentContent(content)
 		) {
 			rows.push({ type: "createPlan", item: content });
 		}
@@ -176,7 +176,7 @@ function isCompactGroupingExcluded(
 	if (isAnswerText(content)) return true;
 	if (content.type === "plan") return true;
 	if (content.type === "elicitation") return true;
-	if (isCreatePlanToolContent(content)) return true;
+	if (isPlanDocumentContent(content)) return true;
 	if (
 		content.type === "tool_call" &&
 		content.permissionRequest?.isActive === true

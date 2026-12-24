@@ -592,3 +592,80 @@ describe("hiddenTraceSummary", () => {
 		);
 	});
 });
+
+describe("plan document promotion and folding", () => {
+	const agyPlanCall: ToolCallMessageContent = {
+		type: "tool_call",
+		toolCallId: "agy-plan-1",
+		kind: "edit",
+		status: "completed",
+		title: "File /C:/Users/me/.gemini/antigravity-cli/brain/s1/plan.md",
+		locations: [
+			{ path: "/C:/Users/me/.gemini/antigravity-cli/brain/s1/plan.md" },
+		],
+		rawInput: {
+			ArtifactMetadata: { UserFacing: true, RequestFeedback: true },
+			Content: "# Plan",
+			Path: "C:\\Users\\me\\.gemini\\antigravity-cli\\brain\\s1\\plan.md",
+		},
+	};
+
+	const exitPlanCall: ToolCallMessageContent = {
+		type: "tool_call",
+		toolCallId: "claude-plan-1",
+		kind: "think",
+		status: "completed",
+		title: "ExitPlanMode",
+		rawInput: { plan: "# Claude Plan" },
+	};
+
+	const regularNoteEdit: ToolCallMessageContent = {
+		type: "tool_call",
+		toolCallId: "note-edit-1",
+		kind: "edit",
+		status: "completed",
+		title: "Edit Notes/plan for failure.md",
+		locations: [{ path: "Notes/plan for failure.md" }],
+	};
+
+	it("keeps plan/artifact tool calls out of hidden buffer and compact grouping", () => {
+		expect(isHiddenTraceItem(agyPlanCall)).toBe(false);
+		expect(isHiddenTraceItem(exitPlanCall)).toBe(false);
+		expect(isHiddenTraceItem(regularNoteEdit)).toBe(true);
+
+		for (const level of LEVELS) {
+			expect(shouldGroupNoisyTool(agyPlanCall, level)).toBe(false);
+			expect(shouldGroupNoisyTool(exitPlanCall, level)).toBe(false);
+		}
+		expect(shouldGroupNoisyTool(regularNoteEdit, "compact")).toBe(true);
+	});
+
+	it("never folds plan documents at hidden, compact, or full", () => {
+		for (const level of LEVELS) {
+			expect(
+				shouldFoldToolDetails({
+					kind: "edit",
+					status: "completed",
+					verbosity: level,
+					isPlanDocument: true,
+				}),
+			).toBe(false);
+			expect(
+				shouldFoldToolDetails({
+					kind: "think",
+					status: "completed",
+					verbosity: level,
+					rawInput: { _toolName: "createPlan" },
+				}),
+			).toBe(false);
+			expect(
+				shouldFoldToolDetails({
+					kind: "think",
+					status: "completed",
+					verbosity: level,
+					rawInput: { _toolName: "ExitPlanMode" },
+				}),
+			).toBe(false);
+		}
+	});
+});

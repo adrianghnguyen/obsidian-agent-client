@@ -333,3 +333,76 @@ describe("buildDisplayListItems", () => {
 		expect(items.every((i) => i.type === "message")).toBe(true);
 	});
 });
+
+describe("plan document promotion across harnesses", () => {
+	const agyPlan: ToolCallMessageContent = {
+		type: "tool_call",
+		toolCallId: "agy-1",
+		kind: "edit",
+		status: "completed",
+		title: "File /C:/Users/me/.gemini/antigravity-cli/brain/s1/plan.md",
+		locations: [
+			{ path: "/C:/Users/me/.gemini/antigravity-cli/brain/s1/plan.md" },
+		],
+		rawInput: {
+			ArtifactMetadata: { UserFacing: true, RequestFeedback: true },
+			Content: "# Antigravity Plan",
+		},
+	};
+
+	const claudeExitPlan: ToolCallMessageContent = {
+		type: "tool_call",
+		toolCallId: "cl-1",
+		kind: "think",
+		status: "completed",
+		title: "ExitPlanMode",
+		rawInput: { plan: "# Claude Plan" },
+	};
+
+	it("promotes Antigravity plan.md and Claude ExitPlanMode in hidden and compact modes", () => {
+		const messages = [
+			userMessage("u1", "make a plan"),
+			assistantMessage("a1", [
+				{ type: "agent_thought", text: "planning" },
+				readCall("r1"),
+				agyPlan,
+				claudeExitPlan,
+				{ type: "text", text: "Here is the plan." },
+			]),
+		];
+		const segment = segmentAssistantTurns(messages)[0];
+
+		expect(pickFinalThought(segment, messages)).toEqual({
+			type: "agent_thought",
+			text: "planning",
+		});
+
+		const hiddenRows = collectVisibleTurnRows(segment, messages, "hidden");
+		expect(hiddenRows.map((r) => r.type)).toEqual([
+			"hiddenBuffer",
+			"createPlan",
+			"createPlan",
+			"text",
+		]);
+		if (hiddenRows[0].type === "hiddenBuffer") {
+			expect(hiddenRows[0].items).toHaveLength(2);
+		}
+
+		const compactRows = collectVisibleTurnRows(
+			segment,
+			messages,
+			"compact",
+		);
+		expect(compactRows.map((r) => r.type)).toEqual([
+			"compactGroups",
+			"finalThought",
+			"createPlan",
+			"createPlan",
+			"text",
+		]);
+		if (compactRows[0].type === "compactGroups") {
+			expect(compactRows[0].groups).toHaveLength(1);
+			expect(compactRows[0].groups[0].type).toBe("noisyTools");
+		}
+	});
+});

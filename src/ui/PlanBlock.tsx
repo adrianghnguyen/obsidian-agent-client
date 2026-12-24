@@ -1,8 +1,13 @@
 import * as React from "react";
+import { Platform } from "obsidian";
+import { readFile, stat } from "fs/promises";
 import type { MessageContent } from "../types/chat";
 import type AgentClientPlugin from "../plugin";
+import { extractPlanMarkdownBody } from "../utils/cursor-plans";
 import { LucideIcon } from "./shared/IconButton";
 import { MarkdownRenderer } from "./shared/MarkdownRenderer";
+
+const MAX_LOCAL_PLAN_BYTES = 512 * 1024;
 
 interface PlanBlockProps {
 	content: Extract<MessageContent, { type: "plan" }>;
@@ -27,6 +32,65 @@ function fileUriToPath(uri: string): string {
 export function PlanBlock({ content, plugin }: PlanBlockProps) {
 	const showEmojis = plugin.settings.displaySettings.showEmojis;
 	const kind = content.kind ?? "items";
+
+	const uri = kind === "file" ? (content.uri ?? "") : "";
+	const displayPath = uri ? fileUriToPath(uri) : "";
+	const fileName = displayPath
+		? displayPath.split(/[\\/]/).pop() || displayPath
+		: "";
+	const adapter = plugin.app.vault.adapter;
+	const basePath =
+		"basePath" in adapter && typeof adapter.basePath === "string"
+			? adapter.basePath.replace(/\\/g, "/").replace(/\/+$/, "")
+			: null;
+	const normalizedFile = displayPath.replace(/\\/g, "/");
+	const vaultRelative =
+		kind === "file" &&
+		basePath &&
+		normalizedFile.toLowerCase().startsWith(basePath.toLowerCase() + "/")
+			? normalizedFile
+					.slice(basePath.length + 1)
+					.replace(/\/+/g, "/")
+					.replace(/^\/+/, "")
+			: null;
+
+	const canReadLocalFile =
+		kind === "file" &&
+		!vaultRelative &&
+		Platform.isDesktopApp &&
+		Boolean(displayPath) &&
+		/\.md$/i.test(displayPath);
+
+	const [localMarkdown, setLocalMarkdown] = React.useState<string | null>(
+		null,
+	);
+	const [isExpanded, setIsExpanded] = React.useState(true);
+
+	React.useEffect(() => {
+		if (!canReadLocalFile) {
+			setLocalMarkdown(null);
+			return;
+		}
+		let cancelled = false;
+		void (async () => {
+			try {
+				const st = await stat(displayPath);
+				if (cancelled || st.size > MAX_LOCAL_PLAN_BYTES) {
+					if (!cancelled) setLocalMarkdown(null);
+					return;
+				}
+				const raw = await readFile(displayPath, "utf8");
+				if (cancelled) return;
+				const body = extractPlanMarkdownBody(raw);
+				setLocalMarkdown(body.trim().length > 0 ? body : null);
+			} catch {
+				if (!cancelled) setLocalMarkdown(null);
+			}
+		})();
+		return () => {
+			cancelled = true;
+		};
+	}, [canReadLocalFile, displayPath]);
 
 	if (kind === "markdown") {
 		return (
@@ -53,23 +117,59 @@ export function PlanBlock({ content, plugin }: PlanBlockProps) {
 	}
 
 	if (kind === "file") {
-		const uri = content.uri ?? "";
-		const displayPath = fileUriToPath(uri);
-		const fileName = displayPath.split(/[\\/]/).pop() || displayPath;
-		const adapter = plugin.app.vault.adapter;
-		const basePath =
-			"basePath" in adapter && typeof adapter.basePath === "string"
-				? adapter.basePath.replace(/\\/g, "/").replace(/\/+$/, "")
-				: null;
-		const normalizedFile = displayPath.replace(/\\/g, "/");
-		const vaultRelative =
-			basePath &&
-			normalizedFile.toLowerCase().startsWith(basePath.toLowerCase() + "/")
-				? normalizedFile
-						.slice(basePath.length + 1)
-						.replace(/\/+/g, "/")
-						.replace(/^\/+/, "")
-				: null;
+		if (localMarkdown) {
+			return (
+				<div className="agent-client-message-plan agent-client-message-plan-file">
+					<div className="agent-client-plan-document">
+						<div
+							className="agent-client-plan-document-header"
+							role="button"
+							tabIndex={0}
+							aria-expanded={isExpanded}
+							onClick={() => setIsExpanded((v) => !v)}
+							onKeyDown={(e) => {
+								if (e.key === "Enter" || e.key === " ") {
+									e.preventDefault();
+									setIsExpanded((v) => !v);
+								}
+							}}
+						>
+							{showEmojis && (
+								<LucideIcon
+									name="list-checks"
+									className="agent-client-plan-document-icon"
+								/>
+							)}
+							<span className="agent-client-plan-document-title">
+								Plan
+							</span>
+							<span
+								className="agent-client-plan-document-path"
+								title={displayPath}
+							>
+								{fileName}
+							</span>
+							<LucideIcon
+								name={
+									isExpanded
+										? "chevron-down"
+										: "chevron-right"
+								}
+								className="agent-client-plan-document-chevron"
+							/>
+						</div>
+						{isExpanded && (
+							<div className="agent-client-plan-document-body">
+								<MarkdownRenderer
+									text={localMarkdown}
+									plugin={plugin}
+								/>
+							</div>
+						)}
+					</div>
+				</div>
+			);
+		}
 
 		return (
 			<div className="agent-client-message-plan agent-client-message-plan-file">

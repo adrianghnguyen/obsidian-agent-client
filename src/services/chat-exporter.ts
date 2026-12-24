@@ -2,6 +2,10 @@ import type AgentClientPlugin from "../plugin";
 import { formatElicitationSummary } from "./elicitation-form";
 import type { ChatMessage, MessageContent } from "../types/chat";
 import { getLogger, Logger } from "../utils/logger";
+import {
+	extractPlanDocumentInfo,
+	type PlanDocumentInfo,
+} from "../utils/plan-documents";
 import { TFile } from "obsidian";
 
 /**
@@ -368,6 +372,11 @@ session_id: ${sessionId}${tagsLine}
 	private convertToolCallToMarkdown(
 		content: Extract<MessageContent, { type: "tool_call" }>,
 	): string {
+		const planDoc = extractPlanDocumentInfo(content);
+		if (planDoc) {
+			return this.convertPlanDocumentToMarkdown(planDoc, content);
+		}
+
 		let md = `### 🔧 ${content.title || "Tool"}\n\n`;
 
 		// Add locations if present
@@ -447,6 +456,45 @@ session_id: ${sessionId}${tagsLine}
 		});
 
 		md += "```\n\n";
+		return md;
+	}
+
+	private convertPlanDocumentToMarkdown(
+		planDoc: PlanDocumentInfo,
+		content: Extract<MessageContent, { type: "tool_call" }>,
+	): string {
+		const titleParts = [planDoc.label];
+		if (planDoc.fileName && planDoc.fileName.toLowerCase() !== "plan.md") {
+			titleParts.push(`(${planDoc.fileName})`);
+		}
+		if (planDoc.requestFeedback) {
+			titleParts.push("— Feedback requested");
+		}
+		let md = `> [!plan] ${titleParts.join(" ")}\n`;
+
+		if (planDoc.summary) {
+			md += `> ${planDoc.summary}\n`;
+			if (planDoc.markdown) {
+				md += `>\n`;
+			}
+		}
+
+		if (planDoc.markdown) {
+			const quoted = planDoc.markdown
+				.trimEnd()
+				.split("\n")
+				.map((line) => (line ? `> ${line}` : ">"))
+				.join("\n");
+			md += `${quoted}\n\n`;
+			return md;
+		}
+
+		if (planDoc.path) {
+			md += `> \`${planDoc.path}\`\n\n`;
+			return md;
+		}
+
+		md += `> Status: ${content.status}\n\n`;
 		return md;
 	}
 

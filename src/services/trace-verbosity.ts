@@ -4,6 +4,11 @@
  */
 
 import { normalizeRawInput } from "../utils/raw-input";
+import {
+	hasUserFacingArtifactMetadata,
+	isExitPlanModeTool,
+	isPlanDocumentToolCall,
+} from "../utils/plan-documents";
 import { isCreatePlanTool } from "../utils/cursor-plans";
 import type {
 	MessageContent,
@@ -151,6 +156,7 @@ export interface FoldToolDetailsInput {
 	hasPermission?: boolean;
 	verbosity: TraceVerbosity;
 	rawInput?: unknown;
+	isPlanDocument?: boolean;
 }
 
 export function isNoisyTool(kind?: string | null, rawInput?: unknown): boolean {
@@ -158,15 +164,25 @@ export function isNoisyTool(kind?: string | null, rawInput?: unknown): boolean {
 	return extractToolCommand(rawInput) !== undefined;
 }
 
-/** Cursor Create Plan is kind "think" but should stay visible like a plan card. */
+/** Plan / user-facing artifact tool calls stay visible like a plan card. */
+export function isPlanDocumentContent(content: MessageContent): boolean {
+	return content.type === "tool_call" && isPlanDocumentToolCall(content);
+}
+
+/** @deprecated Use isPlanDocumentContent. Kept for backwards compatibility. */
 export function isCreatePlanToolContent(content: MessageContent): boolean {
-	return (
-		content.type === "tool_call" &&
-		isCreatePlanTool(content.title, content.rawInput)
-	);
+	return isPlanDocumentContent(content);
 }
 
 export function shouldFoldToolDetails(input: FoldToolDetailsInput): boolean {
+	if (input.isPlanDocument) return false;
+	if (
+		isCreatePlanTool(undefined, normalizeRawInput(input.rawInput)) ||
+		isExitPlanModeTool(undefined, input.rawInput) ||
+		hasUserFacingArtifactMetadata(input.rawInput)
+	) {
+		return false;
+	}
 	if (input.verbosity === "full") return false;
 	if (input.hasPermission) return false;
 	return true;
@@ -177,7 +193,7 @@ export function isHiddenTraceItem(content: MessageContent): boolean {
 	if (content.type === "agent_thought") return true;
 	if (content.type !== "tool_call") return false;
 	if (content.permissionRequest?.isActive === true) return false;
-	if (isCreatePlanTool(content.title, content.rawInput)) return false;
+	if (isPlanDocumentToolCall(content)) return false;
 	return (
 		isNoisyTool(content.kind, content.rawInput) ||
 		isSubagentToolCall(content)
@@ -368,7 +384,8 @@ export type GroupableToolCall = Pick<
 	| "subagent"
 	| "title"
 	| "nestedCalls"
->;
+> &
+	Partial<Pick<ToolCallMessageContent, "locations" | "content">>;
 
 export function shouldGroupNoisyTool(
 	call: GroupableToolCall,
@@ -377,7 +394,7 @@ export function shouldGroupNoisyTool(
 	if (verbosity === "full") return false;
 	if (call.permissionRequest?.isActive === true) return false;
 	if (isSubagentToolCall(call)) return false;
-	if (isCreatePlanTool(call.title, call.rawInput)) return false;
+	if (isPlanDocumentToolCall(call)) return false;
 	return isNoisyTool(call.kind, call.rawInput);
 }
 

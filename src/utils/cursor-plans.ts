@@ -23,11 +23,18 @@ export function isCreatePlanTool(
 	rawInput?: { [k: string]: unknown } | null,
 ): boolean {
 	const toolName = rawInput?._toolName;
-	if (typeof toolName === "string" && toolName.toLowerCase() === "createplan") {
-		return true;
+	if (typeof toolName === "string") {
+		const lower = toolName.trim().toLowerCase();
+		if (lower === "createplan" || lower === "cursor/create_plan") {
+			return true;
+		}
 	}
 	if (!title) return false;
-	return /^create\s*plan$/i.test(title.trim());
+	const trimmed = title.trim();
+	return (
+		/^create\s*plan$/i.test(trimmed) ||
+		/^cursor\/create_plan$/i.test(trimmed)
+	);
 }
 
 /**
