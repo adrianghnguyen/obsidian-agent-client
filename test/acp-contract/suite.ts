@@ -1,5 +1,8 @@
 import * as acp from "@agentclientprotocol/sdk";
-import { afterEach, describe, expect, it } from "vitest";
+import * as fs from "node:fs/promises";
+import * as os from "node:os";
+import * as path from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import type { AcpHarnessContractAdapter } from "./types";
 import {
@@ -725,6 +728,227 @@ export function defineAcpContractSuite(adapter: AcpHarnessContractAdapter): void
 					}
 				} finally {
 					await harness.close();
+				}
+			});
+
+			it("supports Copy, collision-safe Save to vault, and Feedback Approve actions without collapsing", async () => {
+				if (
+					!adapter.capabilities.supportsToolPlanDocuments ||
+					!adapter.plans.toolPlanDocuments?.length
+				) {
+					return;
+				}
+				const writeText = vi.fn().mockResolvedValue(undefined);
+				const originalClipboard = navigator.clipboard;
+				Object.defineProperty(navigator, "clipboard", {
+					configurable: true,
+					value: { writeText },
+				});
+
+				try {
+					for (const docScenario of adapter.plans.toolPlanDocuments) {
+						const harness = createInProcessAcpHarness();
+						try {
+							await harness.initialize();
+							const session = await harness.newSession("/vault");
+							harness.setMessages([
+								makeUserMessage(`Actions for ${docScenario.label}`),
+							]);
+
+							for (const update of docScenario.updates) {
+								await harness.emitAgentSessionUpdate({
+									sessionId: session.sessionId,
+									update,
+								});
+							}
+							await waitForMicrotasks();
+
+							const messages = harness.getMessages();
+							const { plugin, files } = createMockPlugin({
+								traceVerbosity: "compact",
+							});
+							const onQuickReply = vi.fn();
+
+							const { container } = renderTurnAtVerbosity({
+								messages,
+								plugin,
+								verbosity: "compact",
+								onQuickReply,
+							});
+
+							const copyBtn = container.querySelector<HTMLButtonElement>(
+								".agent-client-plan-document-copy",
+							);
+							expect(copyBtn).toBeTruthy();
+							fireEvent.click(copyBtn!);
+							await waitFor(() => {
+								expect(writeText).toHaveBeenCalled();
+							});
+							expect(
+								String(writeText.mock.calls.at(-1)?.[0] ?? ""),
+							).toContain(docScenario.expectedMarkdownSubstring);
+							expect(
+								container.querySelector(
+									".agent-client-plan-document-body",
+								),
+							).toBeTruthy();
+
+							const saveBtn = container.querySelector<HTMLButtonElement>(
+								".agent-client-plan-document-save",
+							);
+							expect(saveBtn).toBeTruthy();
+							const beforeCount = files.size;
+							fireEvent.click(saveBtn!);
+							await waitFor(() => {
+								expect(files.size).toBe(beforeCount + 1);
+							});
+							fireEvent.click(saveBtn!);
+							await waitFor(() => {
+								expect(files.size).toBe(beforeCount + 2);
+							});
+							expect(
+								container.querySelector(
+									".agent-client-plan-document-body",
+								),
+							).toBeTruthy();
+
+							const approveBtn =
+								container.querySelector<HTMLButtonElement>(
+									".agent-client-plan-document-approve",
+								);
+							if (docScenario.expectFeedbackBadge) {
+								expect(approveBtn).toBeTruthy();
+								expect(approveBtn!.disabled).toBe(false);
+								fireEvent.click(approveBtn!);
+								expect(onQuickReply).toHaveBeenCalledTimes(1);
+								expect(onQuickReply).toHaveBeenCalledWith(
+									"Approve",
+								);
+								expect(approveBtn!.disabled).toBe(true);
+								expect(approveBtn!.textContent).toContain(
+									"Approved",
+								);
+								expect(
+									container.querySelector(
+										".agent-client-plan-document-body",
+									),
+								).toBeTruthy();
+
+								cleanup();
+								const { container: sendingContainer } =
+									renderTurnAtVerbosity({
+										messages,
+										plugin,
+										verbosity: "compact",
+										onQuickReply: vi.fn(),
+										isSending: true,
+									});
+								const disabledApprove =
+									sendingContainer.querySelector<HTMLButtonElement>(
+										".agent-client-plan-document-approve",
+									);
+								expect(disabledApprove?.disabled).toBe(true);
+							} else {
+								expect(approveBtn).toBeNull();
+							}
+							cleanup();
+						} finally {
+							await harness.close();
+						}
+					}
+				} finally {
+					Object.defineProperty(navigator, "clipboard", {
+						configurable: true,
+						value: originalClipboard,
+					});
+				}
+			});
+
+			it("resolves local artifact images to data URIs and blocks ../ path traversal", async () => {
+				if (!adapter.capabilities.supportsToolPlanDocuments) {
+					return;
+				}
+				const tmpRoot = await fs.mkdtemp(
+					path.join(os.tmpdir(), "acp-contract-img-"),
+				);
+				const artifactDir = path.join(tmpRoot, "brain");
+				await fs.mkdir(artifactDir, { recursive: true });
+				const tinyPng = Buffer.from(
+					"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+					"base64",
+				);
+				await fs.writeFile(path.join(artifactDir, "valid.png"), tinyPng);
+				await fs.writeFile(path.join(tmpRoot, "secret.png"), tinyPng);
+
+				const walkthroughPath = path.join(
+					artifactDir,
+					"walkthrough.md",
+				);
+				const walkthroughMd =
+					"# Walkthrough\n\n![valid](valid.png)\n\n![escape](../secret.png)\n";
+
+				const harness = createInProcessAcpHarness();
+				try {
+					await harness.initialize();
+					const session = await harness.newSession("/vault");
+					harness.setMessages([
+						makeUserMessage("Render walkthrough images"),
+					]);
+
+					await harness.emitAgentSessionUpdate({
+						sessionId: session.sessionId,
+						update: {
+							sessionUpdate: "tool_call",
+							toolCallId: "contract-walkthrough-img-1",
+							title: `File ${walkthroughPath}`,
+							kind: "edit",
+							status: "completed",
+							locations: [{ path: walkthroughPath }],
+							rawInput: {
+								ArtifactMetadata: {
+									UserFacing: true,
+									RequestFeedback: false,
+									Summary: "Walkthrough with screenshot",
+								},
+								Content: walkthroughMd,
+								Path: walkthroughPath,
+							},
+						},
+					});
+					await waitForMicrotasks();
+
+					const { plugin } = createMockPlugin({
+						traceVerbosity: "compact",
+					});
+					const { container } = renderTurnAtVerbosity({
+						messages: harness.getMessages(),
+						plugin,
+						verbosity: "compact",
+					});
+
+					await waitFor(() => {
+						const validImg =
+							container.querySelector<HTMLImageElement>(
+								'img[alt="valid"]',
+							);
+						expect(validImg).toBeTruthy();
+						expect(validImg!.src.startsWith("data:image/png;base64,")).toBe(
+							true,
+						);
+					});
+
+					const escapeImg =
+						container.querySelector<HTMLImageElement>(
+							'img[alt="escape"]',
+						);
+					expect(escapeImg).toBeTruthy();
+					expect(escapeImg!.getAttribute("src")?.startsWith("data:")).toBe(
+						false,
+					);
+					cleanup();
+				} finally {
+					await harness.close();
+					await fs.rm(tmpRoot, { recursive: true, force: true });
 				}
 			});
 		});

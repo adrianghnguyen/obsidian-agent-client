@@ -563,6 +563,8 @@ export function renderTurnAtVerbosity(params: {
 		requestId: string,
 		response: ElicitationResponse,
 	) => Promise<void>;
+	onQuickReply?: (text: string) => void;
+	isSending?: boolean;
 }): RenderResult {
 	const {
 		messages,
@@ -571,7 +573,17 @@ export function renderTurnAtVerbosity(params: {
 		toolCallFailureAnalysis = "lenient",
 		onApprovePermission,
 		onRespondElicitation,
+		onQuickReply,
+		isSending,
 	} = params;
+
+	const extraQuickReplyProps: Record<string, unknown> = {};
+	if (onQuickReply) {
+		extraQuickReplyProps.onQuickReply = onQuickReply;
+	}
+	if (isSending !== undefined) {
+		extraQuickReplyProps.isSending = isSending;
+	}
 
 	if (verbosity === "full") {
 		return render(
@@ -588,6 +600,7 @@ export function renderTurnAtVerbosity(params: {
 						showLinkedNotesOnAssistantMessages: false,
 						onApprovePermission,
 						onRespondElicitation,
+						...extraQuickReplyProps,
 					}),
 				),
 			),
@@ -623,6 +636,7 @@ export function renderTurnAtVerbosity(params: {
 					showLinkedNotesOnAssistantMessages: false,
 					onApprovePermission,
 					onRespondElicitation,
+					...extraQuickReplyProps,
 				}),
 			);
 		}
