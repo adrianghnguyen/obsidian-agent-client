@@ -201,6 +201,8 @@ function useInputHistory(
 // ============================================================================
 
 export interface InputAreaProps {
+	/** View identifier used to scope voice toggle commands and hotkey takeover */
+	viewId: string;
 	/** Whether a message is currently being sent */
 	isSending: boolean;
 	/** Whether the session is ready for user input */
@@ -307,6 +309,7 @@ export interface InputAreaProps {
  * - Keyboard navigation
  */
 export function InputArea({
+	viewId,
 	isSending,
 	isSessionReady,
 	isRestoringSession,
@@ -1000,21 +1003,25 @@ export function InputArea({
 		const ws = workspace as unknown as {
 			on: (
 				name: string,
-				callback: (...args: never[]) => void,
+				callback: (targetViewId?: string) => void,
 			) => { e?: unknown };
 			offref: (ref: { e?: unknown }) => void;
 		};
-		const ref = ws.on("agent-client:voice-input-toggle", () => {
-			if (isVoiceListeningRef.current) {
-				void stopVoiceListeningRef.current();
-			} else {
-				handleStartVoiceRef.current();
-			}
-		});
+		const ref = ws.on(
+			"agent-client:voice-input-toggle",
+			(targetViewId?: string) => {
+				if (targetViewId && targetViewId !== viewId) return;
+				if (isVoiceListeningRef.current) {
+					void stopVoiceListeningRef.current();
+				} else {
+					handleStartVoiceRef.current();
+				}
+			},
+		);
 		return () => {
 			ws.offref(ref);
 		};
-	}, [plugin]);
+	}, [plugin, viewId]);
 
 	/**
 	 * Handle dropdown keyboard navigation.
@@ -1308,8 +1315,17 @@ export function InputArea({
 					onRemoveMention={removeMention}
 				/>
 
-				{/* Textarea with Hint Overlay + inline voice controls (right) */}
+				{/* Inline voice controls (left) + Textarea with Hint Overlay */}
 				<div className="agent-client-input-main-row">
+					{plugin.voiceInput && (
+						<VoiceInputInline
+							isListening={isVoiceListening}
+							audioLevel={audioLevel}
+							onStart={handleStartVoice}
+							onStop={() => void stopVoiceListening()}
+							disabled={isRestoringSession}
+						/>
+					)}
 					<div
 						className={`agent-client-textarea-wrapper${voicePending ? " is-voice-pending" : ""}`}
 					>
@@ -1350,15 +1366,6 @@ export function InputArea({
 							</div>
 						) : null}
 					</div>
-					{plugin.voiceInput && (
-						<VoiceInputInline
-							isListening={isVoiceListening}
-							audioLevel={audioLevel}
-							onStart={handleStartVoice}
-							onStop={() => void stopVoiceListening()}
-							disabled={isRestoringSession}
-						/>
-					)}
 				</div>
 
 				{/* Attachment Preview Strip (images + file references) */}

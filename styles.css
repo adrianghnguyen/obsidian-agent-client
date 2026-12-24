@@ -2123,7 +2123,7 @@ If your plugin does not need CSS, delete this file.
 	flex-wrap: wrap;
 	align-items: center;
 	gap: 8px;
-	/* Left padding matches the textarea; the mic sits on the right. */
+	/* Left padding matches the mic button and toolbar left rail. */
 	padding: 6px 8px 0 12px;
 	width: 100%;
 	box-sizing: border-box;
@@ -2350,7 +2350,7 @@ If your plugin does not need CSS, delete this file.
 .agent-client-input-main-row {
 	display: flex;
 	align-items: center;
-	gap: 8px;
+	gap: 4px;
 	min-width: 0;
 }
 
@@ -2839,7 +2839,7 @@ If your plugin does not need CSS, delete this file.
 	align-items: center;
 	gap: 8px;
 	flex-shrink: 0;
-	padding-right: 12px;
+	padding-left: 12px;
 	align-self: center;
 }
 
@@ -2861,6 +2861,11 @@ If your plugin does not need CSS, delete this file.
 	transition:
 		background-color 0.15s ease,
 		color 0.15s ease;
+}
+
+.agent-client-voice-mic-button:focus-visible {
+	outline: 2px solid var(--interactive-accent) !important;
+	outline-offset: 2px;
 }
 
 .agent-client-voice-mic-icon {

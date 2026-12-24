@@ -105,10 +105,44 @@ describe("VoiceInputModule", () => {
 		module.updateSettings(newSettings);
 	});
 
-	it("registerCommands adds a command", () => {
+	it("registerCommands adds a checkCallback command", () => {
 		module.registerCommands();
 		expect(plugin.addCommand).toHaveBeenCalledWith(
-			expect.objectContaining({ id: "voice-input-toggle" }),
+			expect.objectContaining({
+				id: "voice-input-toggle",
+			}),
+		);
+		const command = vi.mocked(plugin.addCommand).mock.calls[0][0];
+		expect(typeof command.checkCallback).toBe("function");
+		expect(command.checkCallback?.(true)).toBe(true);
+		expect(plugin.app.workspace.trigger).not.toHaveBeenCalled();
+		expect(command.checkCallback?.(false)).toBe(true);
+		expect(plugin.app.workspace.trigger).toHaveBeenCalledWith(
+			"agent-client:voice-input-toggle",
+			undefined,
+		);
+	});
+
+	it("registerCommands honors canToggle gate and forwards targetViewId", () => {
+		let allowed = false;
+		module.registerCommands({
+			canToggle: () => allowed,
+			getTargetViewId: () => "chat-view-42",
+		});
+		const command = vi.mocked(plugin.addCommand).mock.calls[0][0];
+
+		expect(command.checkCallback?.(true)).toBe(false);
+		expect(command.checkCallback?.(false)).toBe(false);
+		expect(plugin.app.workspace.trigger).not.toHaveBeenCalled();
+
+		allowed = true;
+		expect(command.checkCallback?.(true)).toBe(true);
+		expect(plugin.app.workspace.trigger).not.toHaveBeenCalled();
+
+		expect(command.checkCallback?.(false)).toBe(true);
+		expect(plugin.app.workspace.trigger).toHaveBeenCalledWith(
+			"agent-client:voice-input-toggle",
+			"chat-view-42",
 		);
 	});
 

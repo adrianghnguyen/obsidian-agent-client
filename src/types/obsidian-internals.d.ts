@@ -11,6 +11,14 @@ declare module "obsidian" {
 	interface App {
 		loadLocalStorage(key: string): unknown;
 		saveLocalStorage(key: string, data: unknown): void;
+		hotkeyManager?: {
+			getHotkeys?: (
+				id: string,
+			) => Array<{ modifiers: string[]; key: string }> | undefined;
+			getDefaultHotkeys?: (
+				id: string,
+			) => Array<{ modifiers: string[]; key: string }> | undefined;
+		};
 	}
 
 	interface Vault {

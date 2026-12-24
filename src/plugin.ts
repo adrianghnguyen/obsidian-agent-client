@@ -1,4 +1,4 @@
-import { Plugin, Notice } from "obsidian";
+import { Plugin, Notice, Platform, Scope } from "obsidian";
 import { ChatView, VIEW_TYPE_CHAT } from "./ui/ChatView";
 import { EmbeddedChatViewContainer } from "./ui/CodeBlockChatView";
 import {
@@ -69,6 +69,8 @@ import {
 	DEFAULT_PRESET_AGENT_ID,
 } from "./services/preset-agents";
 import { VoiceInputModule } from "./voice-input/VoiceInputModule";
+import { shouldInterceptVoiceHotkey } from "./voice-input/voice-hotkey";
+import { isFocusGatedChatCommandEnabled } from "./commands/chat-focus-gate";
 import type { VoiceInputSettings } from "./voice-input/VoiceInputSettings";
 import { normalizeVoiceInputSettings } from "./voice-input/VoiceInputSettings";
 import {
@@ -202,6 +204,8 @@ export default class AgentClientPlugin extends Plugin {
 	private floatingChatStatusBar: FloatingChatStatusBar | null = null;
 	/** Voice Input module (Gemini Live). */
 	voiceInput: VoiceInputModule | null = null;
+	/** Obsidian keymap scope that takes over Whisper's hotkey while a chat view has DOM focus. */
+	private voiceHotkeyScope: Scope | null = null;
 	/** Device-local floating window layout (size/position after drag/resize). */
 	private floatingWindowLocalStorage!: FloatingWindowLocalStorageAccess;
 	/** Last default agent id written to data.json (vault-wide, may lag local). */
@@ -453,7 +457,51 @@ export default class AgentClientPlugin extends Plugin {
 				this,
 				this.settings.voiceInput,
 			);
-			this.voiceInput.registerCommands();
+			this.voiceInput.registerCommands({
+				canToggle: () => {
+					const domFocused = this.viewRegistry
+						.getAll()
+						.find((v) => v.hasFocus());
+					if (domFocused) return true;
+					return isFocusGatedChatCommandEnabled(
+						this.viewRegistry.getFocused(),
+						activeDocument.activeElement,
+					);
+				},
+				getTargetViewId: () => {
+					const domFocused = this.viewRegistry
+						.getAll()
+						.find((v) => v.hasFocus());
+					return domFocused?.viewId ?? this.lastActiveChatViewId;
+				},
+			});
+
+			const scope = new Scope(this.app.scope);
+			scope.register(null, null, (evt: KeyboardEvent) => {
+				if (!this.voiceInput) return undefined;
+				const domFocused = this.viewRegistry
+					.getAll()
+					.find((v) => v.hasFocus());
+				if (!domFocused) return undefined;
+				if (
+					!shouldInterceptVoiceHotkey({
+						focusedView: domFocused,
+						targetViewId: domFocused.viewId,
+						event: evt,
+						hotkeyManager: this.app.hotkeyManager,
+						isMac: Platform.isMacOS,
+					})
+				) {
+					return undefined;
+				}
+				this.app.workspace.trigger(
+					"agent-client:voice-input-toggle",
+					domFocused.viewId,
+				);
+				return false;
+			});
+			this.app.keymap.pushScope(scope);
+			this.voiceHotkeyScope = scope;
 		}
 	}
 
@@ -470,6 +518,10 @@ export default class AgentClientPlugin extends Plugin {
 		this.floatingButton = null;
 
 		// Voice Input cleanup
+		if (this.voiceHotkeyScope) {
+			this.app.keymap.popScope(this.voiceHotkeyScope);
+			this.voiceHotkeyScope = null;
+		}
 		this.voiceInput?.dispose();
 		this.voiceInput = null;
 
