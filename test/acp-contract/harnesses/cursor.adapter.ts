@@ -96,6 +96,8 @@ export const cursorAdapter: AcpHarnessContractAdapter = {
 		cursorCreatePlan: {
 			label: "Cursor Create Plan",
 			params: {
+				toolCallId: "cur-create-plan-1",
+				name: "API Refactor Plan",
 				planId: "cursor-plan-1",
 				title: "API Refactor Plan",
 				plan: "# API Refactor Plan\n\n- Extract router module\n- Add contract tests\n",
@@ -150,8 +152,8 @@ export const cursorAdapter: AcpHarnessContractAdapter = {
 			selectOptionLabel: "Vitest",
 			expectedAcceptResult: {
 				outcome: {
-					outcome: "selected",
-					answers: { runner: ["vitest"] },
+					outcome: "answered",
+					answers: { runner: "vitest" },
 				},
 			},
 		},
