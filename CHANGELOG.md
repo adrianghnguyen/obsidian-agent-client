@@ -4,6 +4,20 @@ High-level overview of user-facing changes on this fork. Keep entries short — 
 
 ## [Unreleased]
 
+## 0.39.0-beta.1
+
+Cross-harness plan and artifact document rendering, one-click plan actions, local artifact images, and a harness-agnostic ACP behavior tree contract suite.
+
+### Added
+
+- **Inline Markdown rendering for plan & artifact documents** — Renders Antigravity `plan.md` / `implementation_plan.md` / `walkthrough.md` / `task.md` (`UserFacing` artifacts), Cursor `Create Plan` / `*.plan.md`, Claude Code `~/.claude/plans/*.md` / `ExitPlanMode`, generic `plan.md`, and out-of-vault ACP `file://` plans as expanded Markdown cards across Hidden, Compact, and Full modes (instead of raw green `+` diffs or collapsed tool blocks).
+- **Plan card actions & local artifact images** — Added header `Copy` and collision-safe `Save to vault` buttons, a lightweight `Approve` button when feedback is requested, and desktop-only local image embedding (`walkthrough.md` screenshots) scoped strictly to the artifact's directory.
+- **ACP contract suite & live conformance probe** — Added `docs/reference/acp-behavior-tree.md`, 90 harness-agnostic contract tests across `acp-standard`, Antigravity, Cursor, Claude Code, and Codex, plus `npm run probe:acp` (`scripts/probe-acp-conformance.mjs`).
+
+### Fixed
+
+- **Markdown export & virtual-list stability** — Exported plan/artifact tool calls as readable `> [!plan]` callouts rather than raw diff blocks, fixed plan header action alignment and ARIA button nesting, and reset virtualized row measurements when switching trace verbosity.
+
 ## 0.38.0
 
 Promote `0.38.0-beta.1` to stable.
