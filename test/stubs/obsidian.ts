@@ -182,3 +182,126 @@ export function prepareFuzzySearch(
 ): (text: string) => SearchResult | null {
 	return prepareSimpleSearch(query);
 }
+
+/**
+ * Minimal Obsidian `Component` lifecycle stub for UI tests.
+ */
+export class Component {
+	private loaded = false;
+
+	load(): void {
+		this.loaded = true;
+	}
+
+	unload(): void {
+		this.loaded = false;
+	}
+
+	isLoaded(): boolean {
+		return this.loaded;
+	}
+
+	register(_cb: () => void): void {
+		// no-op in tests
+	}
+}
+
+/**
+ * Minimal Obsidian `MarkdownRenderer` stub for jsdom UI tests.
+ * Builds clean DOM elements via createElement/textContent (no innerHTML).
+ */
+export const MarkdownRenderer = {
+	async render(
+		_app: unknown,
+		markdown: string,
+		el: HTMLElement,
+		_sourcePath: string,
+		_component: Component,
+	): Promise<void> {
+		const doc = el.ownerDocument;
+		while (el.firstChild) {
+			el.removeChild(el.firstChild);
+		}
+
+		const lines = markdown.replace(/\r\n/g, "\n").split("\n");
+		let i = 0;
+
+		while (i < lines.length) {
+			const line = lines[i];
+			const trimmed = line.trim();
+
+			if (!trimmed) {
+				i++;
+				continue;
+			}
+
+			if (trimmed.startsWith("```")) {
+				const pre = doc.createElement("pre");
+				const code = doc.createElement("code");
+				const codeLines: string[] = [];
+				i++;
+				while (i < lines.length && !lines[i].trim().startsWith("```")) {
+					codeLines.push(lines[i]);
+					i++;
+				}
+				if (i < lines.length) i++;
+				code.textContent = codeLines.join("\n");
+				pre.appendChild(code);
+				el.appendChild(pre);
+				continue;
+			}
+
+			const headingMatch = /^(#{1,6})\s+(.+)$/.exec(trimmed);
+			if (headingMatch) {
+				const level = headingMatch[1].length;
+				const heading = doc.createElement(`h${level}`);
+				heading.textContent = headingMatch[2];
+				el.appendChild(heading);
+				i++;
+				continue;
+			}
+
+			if (/^[-*]\s+/.test(trimmed)) {
+				const ul = doc.createElement("ul");
+				while (i < lines.length && /^[-*]\s+/.test(lines[i].trim())) {
+					const itemText = lines[i].trim().replace(/^[-*]\s+/, "");
+					const li = doc.createElement("li");
+					const taskMatch = /^\[([ xX])\]\s+(.*)$/.exec(itemText);
+					if (taskMatch) {
+						const checkbox = doc.createElement("input");
+						checkbox.type = "checkbox";
+						checkbox.disabled = true;
+						checkbox.checked = taskMatch[1].toLowerCase() === "x";
+						li.appendChild(checkbox);
+						const span = doc.createElement("span");
+						span.textContent = taskMatch[2];
+						li.appendChild(span);
+					} else {
+						li.textContent = itemText;
+					}
+					ul.appendChild(li);
+					i++;
+				}
+				el.appendChild(ul);
+				continue;
+			}
+
+			if (/^\d+\.\s+/.test(trimmed)) {
+				const ol = doc.createElement("ol");
+				while (i < lines.length && /^\d+\.\s+/.test(lines[i].trim())) {
+					const li = doc.createElement("li");
+					li.textContent = lines[i].trim().replace(/^\d+\.\s+/, "");
+					ol.appendChild(li);
+					i++;
+				}
+				el.appendChild(ol);
+				continue;
+			}
+
+			const p = doc.createElement("p");
+			p.textContent = trimmed;
+			el.appendChild(p);
+			i++;
+		}
+	},
+};
