@@ -4,6 +4,16 @@ High-level overview of user-facing changes on this fork. Keep entries short — 
 
 ## [Unreleased]
 
+## 0.37.4-beta.1
+
+Make the model and thinking-level pin button update immediately, show blue when active, and distinguish when your current selection differs from the pinned default.
+
+### Fixed
+
+- **Instant pin reactivity** — Clicking the toolbar pin button (or updating pinned defaults in Settings) now updates the chat toolbar immediately instead of waiting for a model change or new window.
+- **Blue pinned state & cleaner contrast** — Pinned defaults now highlight in blue (matching unread accents across themes, including light themes like Everforest) with a filled pin icon and no default Obsidian button box-shadow cluttering the unpinned state.
+- **Diverged pin cue** — When a different model or thinking level is pinned for new chats, the pin button shows a blue outline and border with a clear tooltip so switching mid-chat does not look like the pin disappeared.
+
 ## 0.37.2
 
 Promote `0.37.2-beta.1` to stable.
