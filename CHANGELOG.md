@@ -4,7 +4,7 @@ High-level overview of user-facing changes on this fork. Keep entries short — 
 
 ## [Unreleased]
 
-## 0.39.0-beta.1
+## 0.39.0
 
 Cross-harness plan and artifact document rendering, one-click plan actions, local artifact images, and a harness-agnostic ACP behavior tree contract suite.
 
