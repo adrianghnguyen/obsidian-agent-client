@@ -190,6 +190,45 @@ function getUsageColorClass(percentage: number): string {
 	return "agent-client-usage-normal";
 }
 
+function buildSelectDropdownData(option: SessionConfigOption): {
+	items: ToolbarDropdownItem[];
+	label: string;
+	title: string;
+} | null {
+	if (option.type !== "select") return null;
+	const flatOptions = flattenConfigSelectOptions(option.options);
+	if (flatOptions.length <= 1) return null;
+
+	const isGrouped =
+		option.options.length > 0 && "group" in option.options[0];
+
+	let items: ToolbarDropdownItem[];
+	if (isGrouped) {
+		items = [];
+		for (const group of option.options as SessionConfigSelectGroup[]) {
+			for (const opt of group.options) {
+				items.push({
+					value: opt.value,
+					label: `${group.name} / ${opt.name}`,
+					groupName: group.name,
+				});
+			}
+		}
+	} else {
+		items = flatOptions.map((opt) => ({
+			value: opt.value,
+			label: opt.name,
+		}));
+	}
+
+	const currentItem = items.find((it) => it.value === option.currentValue);
+	return {
+		items,
+		label: currentItem?.label ?? option.name,
+		title: option.description ?? option.name,
+	};
+}
+
 // ============================================================================
 // InputToolbar
 // ============================================================================
@@ -295,6 +334,38 @@ export function InputToolbar({
 		return modes?.availableModes?.find((m) => m.id === id)?.name ?? "Mode";
 	}, [modes]);
 
+	const combinedModelEffort = useMemo(() => {
+		if (!configOptions || configOptions.length === 0) return null;
+		const modelOption = configOptions.find(
+			(o) =>
+				o.type === "select" &&
+				isModelConfigOption(o) &&
+				buildSelectDropdownData(o) !== null,
+		);
+		const effortOption = configOptions.find(
+			(o) =>
+				o.type === "select" &&
+				isEffortConfigOption(o) &&
+				buildSelectDropdownData(o) !== null,
+		);
+		if (
+			!modelOption ||
+			modelOption.type !== "select" ||
+			!effortOption ||
+			effortOption.type !== "select"
+		) {
+			return null;
+		}
+		const effortData = buildSelectDropdownData(effortOption);
+		if (!effortData) return null;
+		return {
+			modelId: modelOption.id,
+			effortId: effortOption.id,
+			effortOption,
+			effortData,
+		};
+	}, [configOptions]);
+
 	// ----- Render -----
 
 	return (
@@ -316,42 +387,17 @@ export function InputToolbar({
 			{/* Config Options (supersedes legacy mode/model selectors) */}
 			{configOptions && configOptions.length > 0 ? (
 				configOptions.map((option) => {
-					// boolean options (ACP 0.28+) are carried as data but
-					// not yet rendered; only select options get a dropdown.
 					if (option.type !== "select") return null;
-					const flatOptions = flattenConfigSelectOptions(
-						option.options,
-					);
-					if (flatOptions.length <= 1) return null;
-
-					const isGrouped =
-						option.options.length > 0 &&
-						"group" in option.options[0];
-
-					let items: ToolbarDropdownItem[];
-					if (isGrouped) {
-						items = [];
-						for (const group of option.options as SessionConfigSelectGroup[]) {
-							for (const opt of group.options) {
-								items.push({
-									value: opt.value,
-									label: `${group.name} / ${opt.name}`,
-									groupName: group.name,
-								});
-							}
-						}
-					} else {
-						items = flatOptions.map((opt) => ({
-							value: opt.value,
-							label: opt.name,
-						}));
+					if (
+						combinedModelEffort &&
+						option.id === combinedModelEffort.effortId
+					) {
+						return null;
 					}
+					const data = buildSelectDropdownData(option);
+					if (!data) return null;
 
-					const currentItem = items.find(
-						(it) => it.value === option.currentValue,
-					);
-					const label = currentItem?.label ?? option.name;
-					const title = option.description ?? option.name;
+					const { items, label, title } = data;
 					const isModeOption =
 						option.category === "mode" ||
 						findModeConfigOption([option]) !== undefined;
@@ -373,6 +419,59 @@ export function InputToolbar({
 						},
 						className: selectorClass,
 					};
+
+					if (
+						combinedModelEffort &&
+						option.id === combinedModelEffort.modelId
+					) {
+						const { effortOption, effortData } =
+							combinedModelEffort;
+						return (
+							<SearchableModelDropdown
+								{...dropdownProps}
+								searchable={shouldSearchModelList(
+									true,
+									items.length,
+								)}
+								pinnedValue={getPinnedValueForOption(
+									pinnedModelDefault,
+									option,
+								)}
+								onTogglePin={
+									onTogglePinConfigOption
+										? (value) =>
+												onTogglePinConfigOption(
+													option,
+													value,
+												)
+										: undefined
+								}
+								secondary={{
+									label: effortData.label,
+									title: effortData.title,
+									items: effortData.items,
+									currentValue: effortOption.currentValue,
+									onChange: (value: string) => {
+										onConfigOptionChange?.(
+											effortOption.id,
+											value,
+										);
+									},
+									pinnedValue: getPinnedValueForOption(
+										pinnedModelDefault,
+										effortOption,
+									),
+									onTogglePin: onTogglePinConfigOption
+										? (value) =>
+												onTogglePinConfigOption(
+													effortOption,
+													value,
+												)
+										: undefined,
+								}}
+							/>
+						);
+					}
 
 					if (isPinnableOption) {
 						return (

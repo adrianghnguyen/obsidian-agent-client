@@ -178,4 +178,186 @@ describe("SearchableModelDropdown", () => {
 			pinnedTrigger.querySelector(".agent-client-toolbar-dropdown-pin"),
 		).toBeTruthy();
 	});
+
+	it("runs a unified two-step model → effort flow with back navigation, reactive options, and independent pins", () => {
+		const onModelChange = vi.fn();
+		const onEffortChange = vi.fn();
+		const onModelPin = vi.fn();
+		const onEffortPin = vi.fn();
+
+		const makeSecondary = (
+			effortValue: string,
+			effortItems = [
+				{ value: "low", label: "Low" },
+				{ value: "high", label: "High" },
+			],
+			pinnedValue?: string,
+		) => ({
+			label:
+				effortItems.find((i) => i.value === effortValue)?.label ??
+				"Effort",
+			title: "Effort",
+			items: effortItems,
+			currentValue: effortValue,
+			onChange: onEffortChange,
+			pinnedValue,
+			onTogglePin: onEffortPin,
+		});
+
+		const { rerender } = render(
+			React.createElement(SearchableModelDropdown, {
+				label: "Claude Sonnet",
+				title: "Model",
+				items,
+				currentValue: "model-3",
+				onChange: onModelChange,
+				pinnedValue: "model-3",
+				onTogglePin: onModelPin,
+				secondary: makeSecondary("low", undefined, "high"),
+			}),
+		);
+
+		// Closed chip shows combined label and diverged title when effort pin differs from active
+		const trigger = screen.getByTitle(
+			"Model & Effort (default: Model: Claude Sonnet, Effort: High)",
+		);
+		expect(
+			trigger.querySelector(".agent-client-toolbar-dropdown-label")
+				?.textContent,
+		).toBe("Claude Sonnet · Low");
+		expect(trigger.classList.contains("is-pinned-value")).toBe(false);
+
+		// Partial pin (only model pinned & matching, effort unpinned) must not claim full pinned state
+		rerender(
+			React.createElement(SearchableModelDropdown, {
+				label: "Claude Sonnet",
+				title: "Model",
+				items,
+				currentValue: "model-3",
+				onChange: onModelChange,
+				pinnedValue: "model-3",
+				onTogglePin: onModelPin,
+				secondary: makeSecondary("low", undefined, undefined),
+			}),
+		);
+		const partialTrigger = screen.getByTitle(
+			"Model & Effort (default: Model: Claude Sonnet, Effort: not pinned)",
+		);
+		expect(partialTrigger.classList.contains("is-pinned-value")).toBe(
+			false,
+		);
+		expect(partialTrigger.classList.contains("is-partial-pin")).toBe(true);
+
+		// Both active values match pinned defaults → pinned blue state
+		rerender(
+			React.createElement(SearchableModelDropdown, {
+				label: "Claude Sonnet",
+				title: "Model",
+				items,
+				currentValue: "model-3",
+				onChange: onModelChange,
+				pinnedValue: "model-3",
+				onTogglePin: onModelPin,
+				secondary: makeSecondary("high", undefined, "high"),
+			}),
+		);
+		const pinnedTrigger = screen.getByTitle(
+			"Model & Effort (pinned default)",
+		);
+		expect(pinnedTrigger.classList.contains("is-pinned-value")).toBe(true);
+		expect(pinnedTrigger.classList.contains("is-partial-pin")).toBe(false);
+
+		// Step 1: open on model list with Next hint
+		fireEvent.click(pinnedTrigger);
+		expect(screen.getByText("Next: Effort")).toBeTruthy();
+		const search = screen.getByLabelText("Search models");
+		expect(document.activeElement).toBe(search);
+
+		// Pinning a model stays on Step 1 without selecting
+		fireEvent.click(screen.getByLabelText("Pin Claude Opus as default"));
+		expect(onModelPin).toHaveBeenCalledWith("model-4");
+		expect(onModelChange).not.toHaveBeenCalled();
+		expect(screen.getByLabelText("Search models")).toBeTruthy();
+
+		// Selecting a model calls onChange immediately and transitions to Step 2
+		fireEvent.change(search, { target: { value: "opus" } });
+		fireEvent.keyDown(search, { key: "Enter" });
+		expect(onModelChange).toHaveBeenCalledWith("model-4");
+		expect(screen.queryByLabelText("Search models")).toBeNull();
+		expect(screen.getByRole("dialog", { name: "Effort" })).toBeTruthy();
+		expect(screen.getByLabelText("Back to models").textContent).toContain(
+			"Claude Opus",
+		);
+
+		// Reactive ACP config update changes effort choices while Step 2 is open
+		rerender(
+			React.createElement(SearchableModelDropdown, {
+				label: "Claude Opus",
+				title: "Model",
+				items,
+				currentValue: "model-4",
+				onChange: onModelChange,
+				pinnedValue: "model-4",
+				onTogglePin: onModelPin,
+				secondary: makeSecondary(
+					"high",
+					[
+						{ value: "low", label: "Low" },
+						{ value: "high", label: "High" },
+						{ value: "max", label: "Max" },
+					],
+					"high",
+				),
+			}),
+		);
+		expect(screen.getByText("Max")).toBeTruthy();
+
+		// Pinning an effort stays on Step 2 without closing
+		fireEvent.click(screen.getByLabelText("Pin Max as default"));
+		expect(onEffortPin).toHaveBeenCalledWith("max");
+		expect(onEffortChange).not.toHaveBeenCalled();
+		expect(screen.getByRole("dialog", { name: "Effort" })).toBeTruthy();
+
+		// Back button returns to Step 1
+		fireEvent.click(screen.getByLabelText("Back to models"));
+		expect(screen.getByLabelText("Search models")).toBeTruthy();
+
+		// Re-advance to Step 2 and return via ArrowLeft / Backspace
+		fireEvent.click(screen.getByText("Claude Opus"));
+		expect(screen.getByRole("dialog", { name: "Effort" })).toBeTruthy();
+		fireEvent.keyDown(document.activeElement as HTMLElement, {
+			key: "ArrowLeft",
+		});
+		expect(screen.getByLabelText("Search models")).toBeTruthy();
+
+		fireEvent.click(screen.getByText("Claude Opus"));
+		expect(screen.getByRole("dialog", { name: "Effort" })).toBeTruthy();
+		fireEvent.keyDown(document.activeElement as HTMLElement, {
+			key: "Backspace",
+		});
+		expect(screen.getByLabelText("Search models")).toBeTruthy();
+
+		// Re-advance and select an effort → closes and restores focus to trigger
+		fireEvent.click(screen.getByText("Claude Opus"));
+		fireEvent.click(screen.getByText("Max"));
+		expect(onEffortChange).toHaveBeenCalledWith("max");
+		expect(screen.queryByRole("dialog")).toBeNull();
+		expect(document.activeElement).toBe(pinnedTrigger);
+		expect(
+			pinnedTrigger.querySelector(".agent-client-toolbar-dropdown-label")
+				?.textContent,
+		).toBe("Claude Opus · Max");
+
+		// Escape at Step 2 closes without reverting the model selection from Step 1
+		fireEvent.click(pinnedTrigger);
+		fireEvent.click(screen.getByText("Claude Sonnet"));
+		expect(onModelChange).toHaveBeenLastCalledWith("model-3");
+		expect(screen.getByRole("dialog", { name: "Effort" })).toBeTruthy();
+		fireEvent.keyDown(document.activeElement as HTMLElement, {
+			key: "Escape",
+		});
+		expect(screen.queryByRole("dialog")).toBeNull();
+		expect(document.activeElement).toBe(pinnedTrigger);
+		expect(onEffortChange).toHaveBeenCalledTimes(1);
+	});
 });

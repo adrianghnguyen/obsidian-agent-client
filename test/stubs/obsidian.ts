@@ -75,6 +75,55 @@ export class Notice {
 }
 
 /**
+ * Minimal stub for Obsidian's Modal.
+ */
+export class Modal {
+	app: unknown;
+	contentEl: HTMLElement;
+	titleEl: HTMLElement;
+	constructor(app: unknown) {
+		this.app = app;
+		this.contentEl =
+			typeof document !== "undefined"
+				? document.createElement("div")
+				: ({} as HTMLElement);
+		this.titleEl =
+			typeof document !== "undefined"
+				? document.createElement("div")
+				: ({} as HTMLElement);
+	}
+	open(): void {}
+	close(): void {}
+	onOpen(): void {}
+	onClose(): void {}
+}
+
+/**
+ * Minimal stub for Obsidian's FuzzySuggestModal.
+ */
+export class FuzzySuggestModal extends Modal {
+	setPlaceholder(_placeholder: string): void {}
+}
+
+/**
+ * Minimal stub for Obsidian's Menu.
+ */
+export class Menu {
+	addItem(_cb: (item: unknown) => void): this {
+		return this;
+	}
+	addSeparator(): this {
+		return this;
+	}
+	showAtPosition(_pos: { x: number; y: number }): this {
+		return this;
+	}
+	showAtMouseEvent(_event: MouseEvent): this {
+		return this;
+	}
+}
+
+/**
  * Stub for Obsidian's setIcon.
  */
 export function setIcon(el: HTMLElement, icon: string): void {
