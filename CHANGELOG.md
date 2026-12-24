@@ -4,6 +4,21 @@ High-level overview of user-facing changes on this fork. Keep entries short — 
 
 ## [Unreleased]
 
+## 0.39.0-beta.1
+
+Focus-gated `Select model & effort` command/hotkey with arrow-key navigation and live registered-hotkey tooltips on Model/Effort and Mode chips.
+
+### Added
+
+- **`Select model & effort` command & hotkey** — Focus-gated command (`agent-client:select-model-effort`) that toggles the active chat's unified model/effort picker in place and returns focus straight to the chat input box when finished or cancelled.
+- **Full arrow-key navigation** — Navigate Step 1 (Model) with `↑`/`↓`, advance to Step 2 (Thinking Level) with `Enter` or `→` (guarded while typing in a search query), return with `←`/`Backspace`, and keep visual row highlight + focus ring locked to DOM focus on both steps.
+- **Live hotkey hover tooltips** — Model/Effort and Mode chips display your currently bound Obsidian hotkeys (respecting custom overrides and explicit unbinds) and refresh immediately on hover/focus.
+
+### Fixed
+
+- **Focus return on models without effort options** — Switching via hotkey to a model that removes the Thinking Level option now returns focus to the chat input box instead of dropping to `document.body`.
+- **Keydown scoping & combobox ARIA** — Ignored modified arrow/backspace shortcuts and `contentEditable` editors while the picker is open, and added proper combobox/list ARIA IDs.
+
 ## 0.38.0
 
 Promote `0.38.0-beta.1` to stable.
