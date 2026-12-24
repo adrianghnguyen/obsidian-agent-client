@@ -107,4 +107,75 @@ describe("SearchableModelDropdown", () => {
 		expect(onChange).not.toHaveBeenCalled();
 		expect(screen.queryByLabelText("Search models")).toBeNull();
 	});
+
+	it("toggles per-row pin without selecting or closing, and tints the closed chip only when active value matches", () => {
+		const onChange = vi.fn();
+		const onTogglePin = vi.fn();
+		const { rerender } = render(
+			React.createElement(SearchableModelDropdown, {
+				label: "Low",
+				title: "Thinking Level",
+				items: [
+					{ value: "low", label: "Low" },
+					{ value: "high", label: "High" },
+				],
+				currentValue: "low",
+				onChange,
+				searchable: false,
+				pinnedValue: "high",
+				onTogglePin,
+			}),
+		);
+
+		const trigger = screen.getByTitle("Thinking Level (default: High)");
+		expect(trigger.classList.contains("is-pinned-value")).toBe(false);
+		expect(trigger.getAttribute("aria-haspopup")).toBe("dialog");
+
+		fireEvent.click(trigger);
+		expect(screen.queryByLabelText("Search models")).toBeNull();
+		expect(screen.getByRole("dialog", { name: "Thinking Level" })).toBeTruthy();
+
+		const highPin = screen.getByLabelText("Pin High as default");
+		expect(highPin.getAttribute("aria-pressed")).toBe("true");
+		expect(highPin.getAttribute("title")).toBe("Unpin High as default");
+		expect(highPin.classList.contains("is-pinned")).toBe(true);
+
+		const lowPin = screen.getByLabelText("Pin Low as default");
+		expect(lowPin.getAttribute("aria-pressed")).toBe("false");
+		fireEvent.click(lowPin);
+
+		expect(onTogglePin).toHaveBeenCalledWith("low");
+		expect(onChange).not.toHaveBeenCalled();
+		// Popover stays open so user sees the pin update immediately
+		expect(screen.getByRole("dialog")).toBeTruthy();
+
+		// Escape closes dialog even while a pin button has focus, restoring focus to trigger
+		fireEvent.keyDown(lowPin, { key: "Escape" });
+		expect(screen.queryByRole("dialog")).toBeNull();
+		expect(document.activeElement).toBe(trigger);
+
+		// Once active value matches pinnedValue, closed chip reflects pinned state
+		rerender(
+			React.createElement(SearchableModelDropdown, {
+				label: "Low",
+				title: "Thinking Level",
+				items: [
+					{ value: "low", label: "Low" },
+					{ value: "high", label: "High" },
+				],
+				currentValue: "low",
+				onChange,
+				searchable: false,
+				pinnedValue: "low",
+				onTogglePin,
+			}),
+		);
+		const pinnedTrigger = screen.getByTitle(
+			"Thinking Level (pinned default)",
+		);
+		expect(pinnedTrigger.classList.contains("is-pinned-value")).toBe(true);
+		expect(
+			pinnedTrigger.querySelector(".agent-client-toolbar-dropdown-pin"),
+		).toBeTruthy();
+	});
 });

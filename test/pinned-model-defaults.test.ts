@@ -6,11 +6,13 @@ import {
 	doesSessionMatchPinnedDefault,
 	extractCachedPinnableOptions,
 	extractPinnableDefaults,
+	getPinnedValueForOption,
 	hasPinnableConfigOptions,
 	hasPinnedModelDefault,
 	isEffortConfigOption,
 	isModelConfigOption,
 	shouldUpdateLastUsedForOption,
+	togglePinnedOptionValue,
 } from "../src/services/pinned-model-defaults";
 
 const modelOpt: SessionConfigOption = {
@@ -188,5 +190,64 @@ describe("pinned-model-defaults", () => {
 			model: "session-model",
 			configOptions: { thought_level: "low", other: "x" },
 		});
+	});
+
+	it("gets and toggles model and effort pins independently", () => {
+		expect(getPinnedValueForOption(undefined, modelOpt)).toBeUndefined();
+
+		const afterModelPin = togglePinnedOptionValue(
+			undefined,
+			modelOpt,
+			"gemini-4-neon",
+		);
+		expect(afterModelPin).toEqual({ model: "gemini-4-neon" });
+		expect(getPinnedValueForOption(afterModelPin, modelOpt)).toBe(
+			"gemini-4-neon",
+		);
+		expect(
+			getPinnedValueForOption(afterModelPin, effortOpt),
+		).toBeUndefined();
+
+		const afterEffortPin = togglePinnedOptionValue(
+			afterModelPin,
+			effortOpt,
+			"high",
+		);
+		expect(afterEffortPin).toEqual({
+			model: "gemini-4-neon",
+			effort: { thought_level: "high" },
+		});
+		expect(getPinnedValueForOption(afterEffortPin, effortOpt)).toBe("high");
+
+		// Replace pinned effort without touching pinned model
+		const afterEffortReplace = togglePinnedOptionValue(
+			afterEffortPin,
+			effortOpt,
+			"low",
+		);
+		expect(afterEffortReplace).toEqual({
+			model: "gemini-4-neon",
+			effort: { thought_level: "low" },
+		});
+
+		// Unpin model while keeping pinned effort
+		const afterModelUnpin = togglePinnedOptionValue(
+			afterEffortReplace,
+			modelOpt,
+			"gemini-4-neon",
+		);
+		expect(afterModelUnpin).toEqual({
+			effort: { thought_level: "low" },
+		});
+
+		// Unpinning the last remaining field returns undefined
+		expect(
+			togglePinnedOptionValue(afterModelUnpin, effortOpt, "low"),
+		).toBeUndefined();
+
+		// Mode is ignored and preserves existing pins
+		expect(togglePinnedOptionValue(afterModelPin, modeOpt, "plan")).toEqual(
+			afterModelPin,
+		);
 	});
 });

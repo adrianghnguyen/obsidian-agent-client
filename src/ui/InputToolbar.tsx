@@ -21,6 +21,12 @@ import {
 	shouldShowVerbosityControl,
 	type TraceVerbosity,
 } from "../services/trace-verbosity";
+import {
+	getPinnedValueForOption,
+	isEffortConfigOption,
+	isModelConfigOption,
+	type PinnedModelDefault,
+} from "../services/pinned-model-defaults";
 import { shouldSearchModelList } from "../utils/model-select-search";
 import { SearchableModelDropdown } from "./SearchableModelDropdown";
 
@@ -185,59 +191,6 @@ function getUsageColorClass(percentage: number): string {
 }
 
 // ============================================================================
-// ToolbarPinButton — pin/unpin current model & effort as harness default
-// ============================================================================
-
-interface ToolbarPinButtonProps {
-	isPinned: boolean;
-	hasOtherPinned: boolean;
-	onClick: () => void;
-}
-
-function ToolbarPinButton({
-	isPinned,
-	hasOtherPinned,
-	onClick,
-}: ToolbarPinButtonProps) {
-	const iconRef = useRef<HTMLSpanElement>(null);
-
-	useEffect(() => {
-		if (iconRef.current) {
-			setIcon(iconRef.current, "pin");
-		}
-	}, []);
-
-	const label = isPinned
-		? "Default model & effort pinned — click to unpin"
-		: hasOtherPinned
-			? "Different model & effort pinned for new chats — click to replace"
-			: "Pin current model & effort as default";
-
-	const stateClass = isPinned
-		? " is-pinned"
-		: hasOtherPinned
-			? " is-diverged"
-			: "";
-
-	return (
-		<button
-			type="button"
-			className={`agent-client-toolbar-pin-button${stateClass}`}
-			onClick={onClick}
-			title={label}
-			aria-label={label}
-			aria-pressed={isPinned}
-		>
-			<span
-				ref={iconRef}
-				className="agent-client-toolbar-pin-icon"
-				aria-hidden="true"
-			/>
-		</button>
-	);
-}
-
-// ============================================================================
 // InputToolbar
 // ============================================================================
 
@@ -253,10 +206,11 @@ export interface InputToolbarProps {
 	onModeChange?: (modeId: string) => void;
 	configOptions?: SessionConfigOption[];
 	onConfigOptionChange?: (configId: string, value: string) => void;
-	canPinDefault?: boolean;
-	isDefaultPinned?: boolean;
-	hasOtherPinnedDefault?: boolean;
-	onTogglePinDefault?: () => void;
+	pinnedModelDefault?: PinnedModelDefault;
+	onTogglePinConfigOption?: (
+		option: SessionConfigOption,
+		value: string,
+	) => void;
 	traceVerbosity: TraceVerbosity;
 	onTraceVerbosityChange: (value: TraceVerbosity) => void;
 	usage?: SessionUsage;
@@ -273,10 +227,8 @@ export function InputToolbar({
 	onModeChange,
 	configOptions,
 	onConfigOptionChange,
-	canPinDefault = false,
-	isDefaultPinned = false,
-	hasOtherPinnedDefault = false,
-	onTogglePinDefault,
+	pinnedModelDefault,
+	onTogglePinConfigOption,
 	traceVerbosity,
 	onTraceVerbosityChange,
 	usage,
@@ -404,6 +356,9 @@ export function InputToolbar({
 						option.category === "mode" ||
 						findModeConfigOption([option]) !== undefined;
 					const isModelOption = option.category === "model";
+					const isPinnableOption =
+						isModelConfigOption(option) ||
+						isEffortConfigOption(option);
 					const selectorClass = option.category
 						? `agent-client-config-selector-${option.category}`
 						: undefined;
@@ -418,6 +373,31 @@ export function InputToolbar({
 						},
 						className: selectorClass,
 					};
+
+					if (isPinnableOption) {
+						return (
+							<SearchableModelDropdown
+								{...dropdownProps}
+								searchable={shouldSearchModelList(
+									isModelOption,
+									items.length,
+								)}
+								pinnedValue={getPinnedValueForOption(
+									pinnedModelDefault,
+									option,
+								)}
+								onTogglePin={
+									onTogglePinConfigOption
+										? (value) =>
+												onTogglePinConfigOption(
+													option,
+													value,
+												)
+										: undefined
+								}
+							/>
+						);
+					}
 
 					if (shouldSearchModelList(isModelOption, items.length)) {
 						return <SearchableModelDropdown {...dropdownProps} />;
@@ -449,14 +429,6 @@ export function InputToolbar({
 							/>
 						)}
 				</>
-			)}
-
-			{canPinDefault && onTogglePinDefault && (
-				<ToolbarPinButton
-					isPinned={isDefaultPinned}
-					hasOtherPinned={hasOtherPinnedDefault}
-					onClick={onTogglePinDefault}
-				/>
 			)}
 
 			{shouldShowVerbosityControl(configOptions) && (

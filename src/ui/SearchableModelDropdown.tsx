@@ -21,6 +21,28 @@ export interface SearchableModelDropdownProps {
 	currentValue: string | undefined;
 	onChange: (value: string) => void;
 	className?: string;
+	/** Show search input at top of popover. Defaults to true. */
+	searchable?: boolean;
+	/** Currently pinned default value for this option (if any). */
+	pinnedValue?: string;
+	/** Toggle pin/unpin for a specific option value without closing the menu. */
+	onTogglePin?: (value: string) => void;
+}
+
+function LucideIconSpan({
+	name,
+	className,
+}: {
+	name: string;
+	className: string;
+}): React.ReactElement {
+	const ref = useRef<HTMLSpanElement>(null);
+	useEffect(() => {
+		if (ref.current) {
+			setIcon(ref.current, name);
+		}
+	}, [name]);
+	return <span ref={ref} className={className} aria-hidden="true" />;
 }
 
 function HighlightedLabel({
@@ -57,9 +79,9 @@ function HighlightedLabel({
 }
 
 /**
- * Model chip that opens a searchable popover when the session lists
- * more than 10 models. Arrow/Enter/Escape are handled on the search
- * field only — never registered as plugin commands.
+ * Popover dropdown for model and effort config options.
+ * Supports optional search (>10 models) and per-row inline pin toggles so
+ * users can pin a default for new chats independently of the active chat value.
  */
 export function SearchableModelDropdown({
 	label,
@@ -68,6 +90,9 @@ export function SearchableModelDropdown({
 	currentValue,
 	onChange,
 	className,
+	searchable = true,
+	pinnedValue,
+	onTogglePin,
 }: SearchableModelDropdownProps) {
 	const buttonRef = useRef<HTMLButtonElement>(null);
 	const chevronRef = useRef<HTMLSpanElement>(null);
@@ -91,8 +116,8 @@ export function SearchableModelDropdown({
 	}, []);
 
 	const filtered = useMemo(
-		() => filterModelOptions(items, query),
-		[items, query],
+		() => (searchable ? filterModelOptions(items, query) : items),
+		[items, query, searchable],
 	);
 	const rows = useMemo(() => buildVisibleModelRows(filtered), [filtered]);
 	const values = useMemo(() => visibleModelValues(rows), [rows]);
@@ -112,33 +137,63 @@ export function SearchableModelDropdown({
 		[onChange, closeMenu],
 	);
 
+	const hasInlinePins = Boolean(onTogglePin);
+	const listId = useMemo(
+		() => `ac-dropdown-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
+		[title],
+	);
+
 	useLayoutEffect(() => {
 		if (!open) return;
-		searchRef.current?.focus();
+		if (searchable) {
+			searchRef.current?.focus();
+		} else {
+			// Move focus into compact popover so keyboard users can tab/select/escape naturally.
+			const target =
+				popoverRef.current?.querySelector<HTMLButtonElement>(
+					".agent-client-model-search-option.is-checked",
+				) ??
+				popoverRef.current?.querySelector<HTMLButtonElement>(
+					".agent-client-model-search-option",
+				);
+			target?.focus();
+		}
 		const popover = popoverRef.current;
 		const anchor = buttonRef.current?.getBoundingClientRect();
 		if (!popover || !anchor) return;
+		const view = buttonRef.current?.ownerDocument?.defaultView ?? window;
 		const gap = 6;
 		const margin = 8;
-		const width = Math.min(320, window.innerWidth - margin * 2);
+		const width = searchable
+			? Math.min(320, view.innerWidth - margin * 2)
+			: Math.min(
+					Math.max(popover.offsetWidth, 168),
+					320,
+					view.innerWidth - margin * 2,
+				);
 		let left = anchor.left;
 		left = Math.max(
 			margin,
-			Math.min(left, window.innerWidth - width - margin),
+			Math.min(left, view.innerWidth - width - margin),
 		);
-		const bottom = window.innerHeight - anchor.top + gap;
+		const bottom = view.innerHeight - anchor.top + gap;
 		const maxHeight = Math.max(120, anchor.top - margin - gap);
 		popover.style.setProperty("--ac-model-search-left", `${left}px`);
 		popover.style.setProperty("--ac-model-search-bottom", `${bottom}px`);
-		popover.style.setProperty("--ac-model-search-width", `${width}px`);
+		if (searchable) {
+			popover.style.setProperty("--ac-model-search-width", `${width}px`);
+		} else {
+			popover.style.removeProperty("--ac-model-search-width");
+		}
 		popover.style.setProperty(
 			"--ac-model-search-max-height",
 			`${maxHeight}px`,
 		);
-	}, [open]);
+	}, [open, searchable]);
 
 	useEffect(() => {
 		if (!open) return;
+		const doc = buttonRef.current?.ownerDocument ?? document;
 		const onDocMouseDown = (event: MouseEvent) => {
 			const target = event.target as Node | null;
 			if (!target) return;
@@ -146,17 +201,52 @@ export function SearchableModelDropdown({
 			if (popoverRef.current?.contains(target)) return;
 			closeMenu();
 		};
-		const doc = buttonRef.current?.ownerDocument ?? document;
+		const onDocKeyDown = (event: KeyboardEvent) => {
+			if (event.key === "Escape") {
+				event.preventDefault();
+				event.stopPropagation();
+				closeMenu();
+				buttonRef.current?.focus();
+				return;
+			}
+			if (
+				!searchable &&
+				(event.key === "ArrowDown" || event.key === "ArrowUp")
+			) {
+				const buttons = Array.from(
+					popoverRef.current?.querySelectorAll<HTMLButtonElement>(
+						".agent-client-model-search-option",
+					) ?? [],
+				);
+				if (buttons.length === 0) return;
+				event.preventDefault();
+				event.stopPropagation();
+				const activeIdx = buttons.indexOf(
+					doc.activeElement as HTMLButtonElement,
+				);
+				const nextIdx =
+					event.key === "ArrowDown"
+						? activeIdx < 0
+							? 0
+							: (activeIdx + 1) % buttons.length
+						: activeIdx <= 0
+							? buttons.length - 1
+							: activeIdx - 1;
+				buttons[nextIdx]?.focus();
+			}
+		};
 		doc.addEventListener("mousedown", onDocMouseDown);
+		doc.addEventListener("keydown", onDocKeyDown);
 		return () => {
 			doc.removeEventListener("mousedown", onDocMouseDown);
+			doc.removeEventListener("keydown", onDocKeyDown);
 		};
-	}, [open, closeMenu]);
+	}, [open, closeMenu, searchable]);
 
 	useEffect(() => {
 		if (!open || !highlighted) return;
 		const selected = popoverRef.current?.querySelector(
-			".agent-client-model-search-option.is-highlighted",
+			".agent-client-model-search-row.is-highlighted, .agent-client-model-search-option.is-highlighted",
 		);
 		selected?.scrollIntoView({ block: "nearest" });
 	}, [open, highlighted]);
@@ -164,6 +254,24 @@ export function SearchableModelDropdown({
 	const chipValue = pickedValue ?? currentValue;
 	const chipLabel =
 		items.find((item) => item.value === chipValue)?.label ?? label;
+	const isChipPinned = Boolean(pinnedValue && chipValue === pinnedValue);
+	const pinnedItemLabel = pinnedValue
+		? (items.find((item) => item.value === pinnedValue)?.label ??
+			pinnedValue)
+		: undefined;
+	const chipTitle = isChipPinned
+		? `${title} (pinned default)`
+		: pinnedItemLabel
+			? `${title} (default: ${pinnedItemLabel})`
+			: title;
+
+	const selectValueAndRestoreFocus = useCallback(
+		(value: string) => {
+			selectValue(value);
+			buttonRef.current?.focus();
+		},
+		[selectValue],
+	);
 
 	const onSearchKeyDown = useCallback(
 		(event: React.KeyboardEvent<HTMLInputElement>) => {
@@ -178,6 +286,7 @@ export function SearchableModelDropdown({
 			event.stopPropagation();
 			if (action.type === "close") {
 				closeMenu();
+				buttonRef.current?.focus();
 				return;
 			}
 			if (action.type === "highlight") {
@@ -185,13 +294,17 @@ export function SearchableModelDropdown({
 				return;
 			}
 			if (action.type === "select") {
-				selectValue(action.value);
+				selectValueAndRestoreFocus(action.value);
 			}
 		},
-		[values, highlighted, chipValue, closeMenu, selectValue],
+		[values, highlighted, chipValue, closeMenu, selectValueAndRestoreFocus],
 	);
 
-	const wrapperClass = ["agent-client-toolbar-dropdown", className]
+	const wrapperClass = [
+		"agent-client-toolbar-dropdown",
+		isChipPinned ? "is-pinned-value" : undefined,
+		className,
+	]
 		.filter(Boolean)
 		.join(" ");
 
@@ -199,24 +312,43 @@ export function SearchableModelDropdown({
 		? createPortal(
 				<div
 					ref={popoverRef}
-					className="agent-client-model-search-popover"
-					role="listbox"
+					className={[
+						"agent-client-model-search-popover",
+						!searchable ? "is-compact" : undefined,
+					]
+						.filter(Boolean)
+						.join(" ")}
+					role={hasInlinePins ? "dialog" : "listbox"}
 					aria-label={title}
 				>
-					<input
-						ref={searchRef}
-						type="search"
-						className="agent-client-model-search-input"
-						placeholder="Search models"
-						value={query}
-						aria-label="Search models"
-						onChange={(event) => {
-							setQuery(event.target.value);
-							setHighlighted(null);
-						}}
-						onKeyDown={onSearchKeyDown}
-					/>
-					<div className="agent-client-model-search-list">
+					{searchable ? (
+						<input
+							ref={searchRef}
+							type="search"
+							className="agent-client-model-search-input"
+							placeholder="Search models"
+							value={query}
+							aria-label="Search models"
+							aria-activedescendant={
+								highlighted
+									? `${listId}-${highlighted}`
+									: undefined
+							}
+							onChange={(event) => {
+								setQuery(event.target.value);
+								setHighlighted(null);
+							}}
+							onKeyDown={onSearchKeyDown}
+						/>
+					) : (
+						<div className="agent-client-model-search-title">
+							{title}
+						</div>
+					)}
+					<div
+						className="agent-client-model-search-list"
+						role={hasInlinePins ? "list" : undefined}
+					>
 						{filtered.length === 0 ? (
 							<div className="agent-client-model-search-empty">
 								{emptyModelMatchMessage(query)}
@@ -236,14 +368,60 @@ export function SearchableModelDropdown({
 								const selected = row.item.value === chipValue;
 								const isHighlighted =
 									row.item.value === highlighted;
+								const isRowPinned =
+									pinnedValue !== undefined &&
+									row.item.value === pinnedValue;
+								const rowOptionId = `${listId}-${row.item.value}`;
+
+								if (!onTogglePin) {
+									return (
+										<button
+											key={row.item.value}
+											id={rowOptionId}
+											type="button"
+											role="option"
+											aria-selected={selected}
+											className={[
+												"agent-client-model-search-option",
+												selected
+													? "is-checked"
+													: undefined,
+												isHighlighted
+													? "is-highlighted"
+													: undefined,
+											]
+												.filter(Boolean)
+												.join(" ")}
+											onMouseEnter={() => {
+												setHighlighted(row.item.value);
+											}}
+											onClick={() => {
+												selectValueAndRestoreFocus(
+													row.item.value,
+												);
+											}}
+										>
+											<span className="agent-client-model-search-option-label">
+												<HighlightedLabel
+													text={row.item.label}
+													query={query}
+												/>
+											</span>
+										</button>
+									);
+								}
+
+								const staticPinAriaLabel = `Pin ${row.item.label} as default`;
+								const pinTitle = isRowPinned
+									? `Unpin ${row.item.label} as default`
+									: staticPinAriaLabel;
+
 								return (
-									<button
+									<div
 										key={row.item.value}
-										type="button"
-										role="option"
-										aria-selected={selected}
+										role="listitem"
 										className={[
-											"agent-client-model-search-option",
+											"agent-client-model-search-row",
 											selected ? "is-checked" : undefined,
 											isHighlighted
 												? "is-highlighted"
@@ -254,17 +432,73 @@ export function SearchableModelDropdown({
 										onMouseEnter={() => {
 											setHighlighted(row.item.value);
 										}}
-										onClick={() => {
-											selectValue(row.item.value);
-										}}
 									>
-										<span className="agent-client-model-search-option-label">
-											<HighlightedLabel
-												text={row.item.label}
-												query={query}
+										<button
+											id={rowOptionId}
+											type="button"
+											aria-current={
+												selected ? "true" : undefined
+											}
+											className={[
+												"agent-client-model-search-option",
+												selected
+													? "is-checked"
+													: undefined,
+											]
+												.filter(Boolean)
+												.join(" ")}
+											onClick={() => {
+												selectValueAndRestoreFocus(
+													row.item.value,
+												);
+											}}
+										>
+											<span
+												className="agent-client-model-search-check"
+												aria-hidden="true"
+											>
+												{selected && (
+													<LucideIconSpan
+														name="check"
+														className="agent-client-model-search-check-icon"
+													/>
+												)}
+											</span>
+											<span className="agent-client-model-search-option-label">
+												<HighlightedLabel
+													text={row.item.label}
+													query={query}
+												/>
+											</span>
+										</button>
+										<button
+											type="button"
+											className={[
+												"agent-client-option-pin-button",
+												isRowPinned
+													? "is-pinned"
+													: undefined,
+											]
+												.filter(Boolean)
+												.join(" ")}
+											aria-pressed={isRowPinned}
+											aria-label={staticPinAriaLabel}
+											title={pinTitle}
+											onMouseDown={(event) => {
+												event.stopPropagation();
+											}}
+											onClick={(event) => {
+												event.preventDefault();
+												event.stopPropagation();
+												onTogglePin(row.item.value);
+											}}
+										>
+											<LucideIconSpan
+												name="pin"
+												className="agent-client-option-pin-icon"
 											/>
-										</span>
-									</button>
+										</button>
+									</div>
 								);
 							})
 						)}
@@ -280,9 +514,9 @@ export function SearchableModelDropdown({
 				ref={buttonRef}
 				type="button"
 				className={wrapperClass}
-				title={title}
+				title={chipTitle}
 				aria-expanded={open}
-				aria-haspopup="listbox"
+				aria-haspopup={hasInlinePins ? "dialog" : "listbox"}
 				onClick={(event) => {
 					event.preventDefault();
 					event.stopPropagation();
@@ -295,6 +529,12 @@ export function SearchableModelDropdown({
 					setOpen(true);
 				}}
 			>
+				{isChipPinned && (
+					<LucideIconSpan
+						name="pin"
+						className="agent-client-toolbar-dropdown-pin"
+					/>
+				)}
 				<span className="agent-client-toolbar-dropdown-label-area">
 					<span className="agent-client-toolbar-dropdown-label">
 						{chipLabel}

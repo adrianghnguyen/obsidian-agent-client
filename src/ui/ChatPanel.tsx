@@ -70,10 +70,7 @@ import {
 	selectChatPanelSettings,
 } from "../services/chat-panel-settings";
 import {
-	doesSessionMatchPinnedDefault,
-	extractPinnableDefaults,
-	hasPinnableConfigOptions,
-	hasPinnedModelDefault,
+	togglePinnedOptionValue,
 } from "../services/pinned-model-defaults";
 import { SessionModeSuggestModal } from "./SessionModeModal";
 import { checkAgentUpdate } from "../services/update-checker";
@@ -2318,41 +2315,23 @@ export const ChatPanel = React.memo(function ChatPanel({
 			onConfigOptionChange={(configId, value) =>
 				void handleSetConfigOption(configId, value)
 			}
-			canPinDefault={hasPinnableConfigOptions(session.configOptions)}
-			isDefaultPinned={doesSessionMatchPinnedDefault(
-				session.configOptions,
-				settings.pinnedModelDefaults?.[session.agentId],
-			)}
-			hasOtherPinnedDefault={
-				hasPinnedModelDefault(
-					settings.pinnedModelDefaults?.[session.agentId],
-				) &&
-				!doesSessionMatchPinnedDefault(
-					session.configOptions,
-					settings.pinnedModelDefaults?.[session.agentId],
-				)
-			}
-			onTogglePinDefault={() => {
+			pinnedModelDefault={settings.pinnedModelDefaults?.[session.agentId]}
+			onTogglePinConfigOption={(option, value) => {
 				const agentId = session.agentId;
 				if (!agentId) return;
 				const latestPinnedMap =
 					plugin.settingsService.getSnapshot().pinnedModelDefaults ??
 					{};
-				const currentPinned = latestPinnedMap[agentId];
+				const nextPinned = togglePinnedOptionValue(
+					latestPinnedMap[agentId],
+					option,
+					value,
+				);
 				const nextMap = { ...latestPinnedMap };
-				if (
-					doesSessionMatchPinnedDefault(
-						session.configOptions,
-						currentPinned,
-					)
-				) {
-					delete nextMap[agentId];
+				if (nextPinned) {
+					nextMap[agentId] = nextPinned;
 				} else {
-					const snapshot = extractPinnableDefaults(
-						session.configOptions,
-					);
-					if (!snapshot) return;
-					nextMap[agentId] = snapshot;
+					delete nextMap[agentId];
 				}
 				void plugin.settingsService.updateSettings({
 					pinnedModelDefaults: nextMap,
