@@ -99,10 +99,13 @@ export function registerPermissionCommands(plugin: AgentClientPlugin): void {
 	});
 }
 
-function runFocusGatedSessionModeCommand(
+function runFocusGatedChatCommand(
 	plugin: AgentClientPlugin,
 	checking: boolean,
-	event: "agent-client:cycle-session-mode" | "agent-client:switch-session-mode",
+	event:
+		| "agent-client:cycle-session-mode"
+		| "agent-client:switch-session-mode"
+		| "agent-client:select-model-effort",
 ): boolean {
 	const focused = plugin.viewRegistry.getFocused();
 	const activeEl = activeDocument.activeElement;
@@ -120,7 +123,7 @@ export function registerSessionModeCommands(plugin: AgentClientPlugin): void {
 		id: "cycle-session-mode",
 		name: "Cycle session mode",
 		checkCallback: (checking) =>
-			runFocusGatedSessionModeCommand(
+			runFocusGatedChatCommand(
 				plugin,
 				checking,
 				"agent-client:cycle-session-mode",
@@ -131,10 +134,21 @@ export function registerSessionModeCommands(plugin: AgentClientPlugin): void {
 		id: "switch-session-mode",
 		name: "Switch session mode",
 		checkCallback: (checking) =>
-			runFocusGatedSessionModeCommand(
+			runFocusGatedChatCommand(
 				plugin,
 				checking,
 				"agent-client:switch-session-mode",
+			),
+	});
+
+	plugin.addCommand({
+		id: "select-model-effort",
+		name: "Select model & effort",
+		checkCallback: (checking) =>
+			runFocusGatedChatCommand(
+				plugin,
+				checking,
+				"agent-client:select-model-effort",
 			),
 	});
 }

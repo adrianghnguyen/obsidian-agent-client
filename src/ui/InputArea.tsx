@@ -23,6 +23,7 @@ import { QueuedSendStrip } from "./shared/QueuedSendStrip";
 import { SessionConnectingBanner } from "./shared/SessionConnectingBanner";
 import type { PinnedModelDefault } from "../services/pinned-model-defaults";
 import { InputToolbar } from "./InputToolbar";
+import type { ModelPickerHandle } from "./SearchableModelDropdown";
 import { VoiceInputInline } from "./VoiceInputInline";
 import { useFloatingPresence } from "./FloatingPresenceContext";
 import type { TranscriptSink } from "../voice-input/types";
@@ -296,6 +297,8 @@ export interface InputAreaProps {
 	onClearAgentUpdate: () => void;
 	/** Messages array for input history navigation */
 	messages: ChatMessage[];
+	/** Imperative handle for toggling the model/effort picker via hotkey */
+	modelPickerHandleRef?: React.MutableRefObject<ModelPickerHandle | null>;
 }
 
 /**
@@ -360,6 +363,7 @@ export function InputArea({
 	onClearAgentUpdate,
 	// Input history
 	messages,
+	modelPickerHandleRef,
 }: InputAreaProps) {
 	const { mentions, commands: slashCommands } = suggestions;
 
@@ -1397,6 +1401,11 @@ export function InputArea({
 					traceVerbosity={traceVerbosity}
 					onTraceVerbosityChange={onTraceVerbosityChange}
 					usage={usage}
+					modelPickerHandleRef={modelPickerHandleRef}
+					onModelPickerHotkeyClose={() => {
+						textareaRef.current?.focus();
+					}}
+					hotkeyManager={plugin.app.hotkeyManager}
 				/>
 			</div>
 		</div>
