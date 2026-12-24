@@ -4,6 +4,20 @@ High-level overview of user-facing changes on this fork. Keep entries short — 
 
 ## [Unreleased]
 
+## 0.37.4
+
+Promote `0.37.4-beta.2` to stable.
+
+### Changed
+
+- **Inline pins inside Model & Effort dropdowns** — Replaced the standalone toolbar pin button with per-row blue pin toggles inside both the Model and Thinking Level / Effort dropdowns, so you can see and change the pinned default for new chats independently of the active chat selection.
+- **Blue pinned chip indicator** — Closed Model and Effort chips show a small filled blue pin and blue label whenever the active value matches the pinned default, and include `(default: <value>)` in the hover tooltip when switched away mid-chat.
+
+### Fixed
+
+- **Instant pin reactivity** — Pin changes from either dropdown or Settings now update open chat panels immediately instead of waiting for another update or new window.
+- **Dropdown keyboard & accessibility polish** — Inline-pin popovers use valid `dialog` / `list` / `listitem` roles, clean `aria-pressed` labels, `ArrowUp`/`ArrowDown` navigation, `Escape` closing from any control with focus returned to the chip, and visible `:focus-visible` outlines.
+
 ## 0.37.4-beta.2
 
 Pin your default model and thinking level independently right inside each dropdown menu.
