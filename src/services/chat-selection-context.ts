@@ -235,18 +235,53 @@ export function removeSelectedSnippet(
 	return snippets.filter((snippet) => snippet.id !== id);
 }
 
+export interface SelectionRect {
+	left: number;
+	top: number;
+	right: number;
+	bottom: number;
+	width: number;
+	height?: number;
+}
+
+/**
+ * Resolve the rect at the end of a selection range (the last non-empty
+ * client rect), falling back to `getBoundingClientRect()` when unavailable.
+ */
+export function getSelectionEndRect(range: Range): SelectionRect {
+	if (typeof range.getClientRects === "function") {
+		const nonEmpty = Array.from(range.getClientRects()).filter(
+			(rect) => rect.width > 0 && rect.height > 0,
+		);
+		if (nonEmpty.length > 0) {
+			const last = nonEmpty[nonEmpty.length - 1];
+			return {
+				left: last.left,
+				top: last.top,
+				right: last.right,
+				bottom: last.bottom,
+				width: last.width,
+				height: last.height,
+			};
+		}
+	}
+	const fallback = range.getBoundingClientRect();
+	return {
+		left: fallback.left,
+		top: fallback.top,
+		right: fallback.right,
+		bottom: fallback.bottom,
+		width: fallback.width,
+		height: fallback.height,
+	};
+}
+
 /**
  * Compute clamped `{ left, top }` coordinates (relative to `containerRect`)
- * for the floating "Add to context" pill near `rangeRect`.
+ * for the floating "Add to context" pill anchored at the end of `endRect`.
  */
 export function computeSelectionPillPosition(
-	rangeRect: {
-		left: number;
-		top: number;
-		right: number;
-		bottom: number;
-		width: number;
-	},
+	endRect: SelectionRect,
 	containerRect: {
 		left: number;
 		top: number;
@@ -262,11 +297,7 @@ export function computeSelectionPillPosition(
 	const height =
 		pillSize.height > 0 ? pillSize.height : DEFAULT_PILL_HEIGHT_PX;
 
-	const rawLeft =
-		rangeRect.left -
-		containerRect.left +
-		rangeRect.width / 2 -
-		width / 2;
+	const rawLeft = endRect.right - containerRect.left - width;
 	const maxLeft = Math.max(
 		PILL_MARGIN_PX,
 		containerRect.width - width - PILL_MARGIN_PX,
@@ -275,9 +306,11 @@ export function computeSelectionPillPosition(
 		Math.max(PILL_MARGIN_PX, Math.min(rawLeft, maxLeft)),
 	);
 
-	const aboveTop = rangeRect.top - containerRect.top - height - PILL_GAP_PX;
-	const belowTop = rangeRect.bottom - containerRect.top + PILL_GAP_PX;
-	const rawTop = aboveTop >= PILL_MARGIN_PX ? aboveTop : belowTop;
+	const belowTop = endRect.bottom - containerRect.top + PILL_GAP_PX;
+	const aboveTop = endRect.top - containerRect.top - height - PILL_GAP_PX;
+	const fitsBelow =
+		belowTop + height <= containerRect.height - PILL_MARGIN_PX;
+	const rawTop = fitsBelow || aboveTop < PILL_MARGIN_PX ? belowTop : aboveTop;
 	const maxTop = Math.max(
 		PILL_MARGIN_PX,
 		containerRect.height - height - PILL_MARGIN_PX,

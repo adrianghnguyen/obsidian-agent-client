@@ -15,6 +15,7 @@ import {
 	extractSelectionSnippet,
 	formatSelectedSnippetsXml,
 	formatSnippetPreview,
+	getSelectionEndRect,
 	removeSelectedSnippet,
 } from "../src/services/chat-selection-context";
 import {
@@ -299,22 +300,76 @@ describe("chat-selection-context service", () => {
 		expect(afterRemove[0].id).toBe("s-2");
 	});
 
-	it("clamps floating pill position inside container and flips below near top", () => {
-		const nearTop = computeSelectionPillPosition(
+	it("resolves the end rect from getClientRects while skipping empty trailing rects", () => {
+		const multiLineRange = {
+			getClientRects: () =>
+				[
+					{ left: 20, top: 40, right: 260, bottom: 58, width: 240, height: 18 },
+					{ left: 20, top: 60, right: 140, bottom: 78, width: 120, height: 18 },
+					{ left: 140, top: 60, right: 140, bottom: 78, width: 0, height: 18 },
+					{ left: 20, top: 78, right: 120, bottom: 78, width: 100, height: 0 },
+				] as unknown as DOMRectList,
+			getBoundingClientRect: () =>
+				({ left: 20, top: 40, right: 260, bottom: 78, width: 240, height: 38 }) as DOMRect,
+		} as unknown as Range;
+
+		expect(getSelectionEndRect(multiLineRange)).toEqual({
+			left: 20,
+			top: 60,
+			right: 140,
+			bottom: 78,
+			width: 120,
+			height: 18,
+		});
+
+		const emptyClientRectsRange = {
+			getClientRects: () => [] as unknown as DOMRectList,
+			getBoundingClientRect: () =>
+				({ left: 10, top: 20, right: 90, bottom: 38, width: 80, height: 18 }) as DOMRect,
+		} as unknown as Range;
+
+		expect(getSelectionEndRect(emptyClientRectsRange)).toEqual({
+			left: 10,
+			top: 20,
+			right: 90,
+			bottom: 38,
+			width: 80,
+			height: 18,
+		});
+	});
+
+	it("anchors floating pill below and right-aligned to the selection end, clamping edges and flipping above near bottom", () => {
+		const normal = computeSelectionPillPosition(
+			{ left: 20, top: 150, right: 200, bottom: 170, width: 180 },
+			{ left: 0, top: 0, width: 300, height: 400 },
+			{ width: 120, height: 28 },
+		);
+		expect(normal.left).toBe(80); // 200 - 120
+		expect(normal.top).toBe(176); // 170 + 6
+
+		const clampLeft = computeSelectionPillPosition(
 			{ left: 5, top: 10, right: 85, bottom: 28, width: 80 },
 			{ left: 0, top: 0, width: 300, height: 400 },
 			{ width: 120, height: 28 },
 		);
-		expect(nearTop.left).toBe(8);
-		expect(nearTop.top).toBe(34);
+		expect(clampLeft.left).toBe(8); // clamped from 85 - 120 = -35
+		expect(clampLeft.top).toBe(34); // 28 + 6
 
-		const normal = computeSelectionPillPosition(
-			{ left: 250, top: 150, right: 350, bottom: 170, width: 100 },
+		const clampRight = computeSelectionPillPosition(
+			{ left: 220, top: 150, right: 320, bottom: 170, width: 100 },
 			{ left: 0, top: 0, width: 300, height: 400 },
 			{ width: 120, height: 28 },
 		);
-		expect(normal.left).toBe(172); // clamped to 300 - 120 - 8
-		expect(normal.top).toBe(116); // 150 - 28 - 6
+		expect(clampRight.left).toBe(172); // clamped to 300 - 120 - 8
+		expect(clampRight.top).toBe(176); // 170 + 6
+
+		const nearBottom = computeSelectionPillPosition(
+			{ left: 40, top: 360, right: 200, bottom: 378, width: 160 },
+			{ left: 0, top: 0, width: 300, height: 400 },
+			{ width: 120, height: 28 },
+		);
+		expect(nearBottom.left).toBe(80); // 200 - 120
+		expect(nearBottom.top).toBe(326); // flipped above: 360 - 28 - 6
 	});
 
 	it("formats snippet previews and XML blocks cleanly", () => {
