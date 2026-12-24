@@ -265,6 +265,8 @@ export interface InputAreaProps {
 	canPinDefault?: boolean;
 	/** Whether the active session matches the harness's pinned default */
 	isDefaultPinned?: boolean;
+	/** Whether a different model/effort is pinned for this harness */
+	hasOtherPinnedDefault?: boolean;
 	/** Toggle pin/unpin of the current model & effort as harness default */
 	onTogglePinDefault?: () => void;
 	traceVerbosity: TraceVerbosity;
@@ -340,6 +342,7 @@ export function InputArea({
 	onConfigOptionChange,
 	canPinDefault,
 	isDefaultPinned,
+	hasOtherPinnedDefault,
 	onTogglePinDefault,
 	traceVerbosity,
 	onTraceVerbosityChange,
@@ -1393,6 +1396,7 @@ export function InputArea({
 					onConfigOptionChange={onConfigOptionChange}
 					canPinDefault={canPinDefault}
 					isDefaultPinned={isDefaultPinned}
+					hasOtherPinnedDefault={hasOtherPinnedDefault}
 					onTogglePinDefault={onTogglePinDefault}
 					traceVerbosity={traceVerbosity}
 					onTraceVerbosityChange={onTraceVerbosityChange}
