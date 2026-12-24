@@ -70,10 +70,14 @@ export interface AcpContractPlansScenario {
 	cursorCreatePlan?: {
 		label: string;
 		params: {
+			toolCallId?: string;
+			name?: string;
+			overview?: string;
+			plan?: string;
 			planId?: string;
 			title?: string;
-			plan?: string;
 			filePath?: string;
+			todos?: Array<{ id: string; content: string; status: string }>;
 		};
 		expectedMarkdownSubstring: string;
 	};

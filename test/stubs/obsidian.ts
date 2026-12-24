@@ -299,7 +299,26 @@ export const MarkdownRenderer = {
 			}
 
 			const p = doc.createElement("p");
-			p.textContent = trimmed;
+			const imageRegex = /!\[([^\]]*)\]\(([^)]+)\)/g;
+			let lastIndex = 0;
+			let match: RegExpExecArray | null;
+			while ((match = imageRegex.exec(trimmed)) !== null) {
+				if (match.index > lastIndex) {
+					p.appendChild(
+						doc.createTextNode(
+							trimmed.slice(lastIndex, match.index),
+						),
+					);
+				}
+				const img = doc.createElement("img");
+				img.alt = match[1];
+				img.src = match[2];
+				p.appendChild(img);
+				lastIndex = match.index + match[0].length;
+			}
+			if (lastIndex < trimmed.length) {
+				p.appendChild(doc.createTextNode(trimmed.slice(lastIndex)));
+			}
 			el.appendChild(p);
 			i++;
 		}

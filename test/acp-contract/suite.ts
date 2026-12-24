@@ -1200,7 +1200,20 @@ export function defineAcpContractSuite(adapter: AcpHarnessContractAdapter): void
 					const assistantMessages = messages.filter(
 						(m) => m.role === "assistant",
 					);
-					expect(assistantMessages).toHaveLength(1);
+					const expectedTopLevelCount =
+						(adapter.subagents.single ? 1 : 0) +
+						(adapter.subagents.batch ? 1 : 0) +
+						(adapter.capabilities.supportsCursorTask &&
+						adapter.subagents.cursorTask
+							? new Set(
+									adapter.subagents.cursorTask.updates.map(
+										(u) => u.toolCallId,
+									),
+								).size
+							: 0);
+					expect(assistantMessages).toHaveLength(
+						expectedTopLevelCount,
+					);
 
 					const tools = findToolCalls(messages);
 					if (adapter.subagents.single) {
