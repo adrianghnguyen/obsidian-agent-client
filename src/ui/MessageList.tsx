@@ -25,7 +25,9 @@ import { Menu, setIcon } from "obsidian";
 import {
 	computeSelectionPillPosition,
 	extractSelectionSnippet,
+	getSelectionEndRect,
 	isSelectionInsideMessageList,
+	type SelectionRect,
 } from "../services/chat-selection-context";
 import { buildDisplayListItems } from "../services/trace-turn";
 import { MessageBubble } from "./MessageBubble";
@@ -181,7 +183,9 @@ export function MessageList({
 		snippet: Omit<SelectedChatSnippet, "id">;
 		left: number;
 		top: number;
+		endRect: SelectionRect;
 	} | null>(null);
+	const pointerDownInsideRef = useRef(false);
 	const [isAtBottom, setIsAtBottom] = useState(true);
 	const isAtBottomRef = useRef(true);
 	const streamDownwardsRef = useRef(streamResponsesDownwards);
@@ -697,14 +701,30 @@ export function MessageList({
 			setSelectionPill(null);
 			return;
 		}
-		const rangeRect = selection.getRangeAt(0).getBoundingClientRect();
+		const endRect = getSelectionEndRect(selection.getRangeAt(0));
 		const shellRect = shell.getBoundingClientRect();
 		const { left, top } = computeSelectionPillPosition(
-			rangeRect,
+			endRect,
 			shellRect,
 		);
-		setSelectionPill({ snippet, left, top });
+		setSelectionPill({ snippet, left, top, endRect });
 	}, [onAddSelectionContext]);
+
+	useEffect(() => {
+		if (!onAddSelectionContext) return;
+		const container = containerRef.current;
+		if (!container) return;
+		const doc = container.ownerDocument ?? document;
+		const onDocMouseUp = () => {
+			if (!pointerDownInsideRef.current) return;
+			pointerDownInsideRef.current = false;
+			updateSelectionPillFromBrowser();
+		};
+		doc.addEventListener("mouseup", onDocMouseUp);
+		return () => {
+			doc.removeEventListener("mouseup", onDocMouseUp);
+		};
+	}, [onAddSelectionContext, updateSelectionPillFromBrowser, displayItems.length]);
 
 	const handleMessagesContextMenu = useCallback(
 		(e: React.MouseEvent<HTMLDivElement>) => {
@@ -733,14 +753,19 @@ export function MessageList({
 	useLayoutEffect(() => {
 		if (!selectionPill || !pillRef.current || !shellRef.current) return;
 		const pillEl = pillRef.current;
-		pillEl.style.setProperty(
-			"--ac-selection-pill-left",
-			`${selectionPill.left}px`,
-		);
-		pillEl.style.setProperty(
-			"--ac-selection-pill-top",
-			`${selectionPill.top}px`,
-		);
+		const shellRect = shellRef.current.getBoundingClientRect();
+		const pillWidth = pillEl.offsetWidth;
+		const pillHeight = pillEl.offsetHeight;
+		const { left, top } =
+			pillWidth > 0 && pillHeight > 0
+				? computeSelectionPillPosition(
+						selectionPill.endRect,
+						shellRect,
+						{ width: pillWidth, height: pillHeight },
+					)
+				: { left: selectionPill.left, top: selectionPill.top };
+		pillEl.style.setProperty("--ac-selection-pill-left", `${left}px`);
+		pillEl.style.setProperty("--ac-selection-pill-top", `${top}px`);
 	}, [selectionPill]);
 
 	useEffect(() => {
@@ -838,7 +863,13 @@ export function MessageList({
 			<div
 				ref={setScrollContainerRef}
 				className="agent-client-chat-view-messages"
-				onMouseUp={updateSelectionPillFromBrowser}
+				onMouseDown={() => {
+					pointerDownInsideRef.current = true;
+				}}
+				onMouseUp={() => {
+					pointerDownInsideRef.current = false;
+					updateSelectionPillFromBrowser();
+				}}
 				onKeyUp={updateSelectionPillFromBrowser}
 				onContextMenu={handleMessagesContextMenu}
 			>
