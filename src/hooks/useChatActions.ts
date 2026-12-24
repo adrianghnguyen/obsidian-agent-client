@@ -18,6 +18,7 @@ import type {
 	AttachedFile,
 	ImagePromptContent,
 	ResourceLinkPromptContent,
+	SelectedChatSnippet,
 } from "../types/chat";
 import type { AgentClientPluginSettings } from "../plugin";
 import type { AgentUpdateNotification } from "../services/update-checker";
@@ -35,6 +36,7 @@ export interface UseChatActionsReturn {
 	handleSendMessage: (
 		content: string,
 		attachments?: AttachedFile[],
+		selectedSnippets?: SelectedChatSnippet[],
 	) => Promise<void>;
 	handleStopGeneration: () => Promise<void>;
 	handleNewChat: (requestedAgentId?: string) => Promise<void>;
@@ -84,6 +86,8 @@ export function useChatActions(
 	shouldSkipCancelledDraftRestore?: () => boolean,
 	/** Whether the next send attaches the active note (resolved in ChatPanel). */
 	attachActiveNote: boolean = false,
+	/** Clear queued chat selection snippets on New Chat. */
+	onClearSelectedSnippets?: () => void,
 ): UseChatActionsReturn {
 	const logger = getLogger();
 
@@ -149,7 +153,11 @@ export function useChatActions(
 	const shouldConvertToWsl = Platform.isWin && settings.windowsWslMode;
 
 	const handleSendMessage = useCallback(
-		async (content: string, attachments?: AttachedFile[]) => {
+		async (
+			content: string,
+			attachments?: AttachedFile[],
+			selectedSnippets?: SelectedChatSnippet[],
+		) => {
 			// Dismiss overlays on send
 			agent.clearError();
 			setAgentUpdateNotification(null);
@@ -197,6 +205,10 @@ export function useChatActions(
 				resourceLinks:
 					resourceLinks.length > 0 ? resourceLinks : undefined,
 				isFirstMessage,
+				selectedSnippets:
+					selectedSnippets && selectedSnippets.length > 0
+						? selectedSnippets
+						: undefined,
 			});
 
 			// The chip override is per-send: return to the mode default.
@@ -265,6 +277,7 @@ export function useChatActions(
 			}
 
 			suggestions.mentions.resetActiveNoteOverride();
+			onClearSelectedSnippets?.();
 			agent.clearMessages();
 
 			const newAgentId = isAgentSwitch
@@ -285,6 +298,7 @@ export function useChatActions(
 			agent.clearMessages,
 			agent.restartSession,
 			suggestions.mentions.resetActiveNoteOverride,
+			onClearSelectedSnippets,
 			sessionHistory.invalidateCache,
 		],
 	);

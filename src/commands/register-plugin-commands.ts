@@ -165,10 +165,34 @@ export function registerBroadcastCommands(plugin: AgentClientPlugin): void {
 	});
 }
 
+export function registerSelectionContextCommands(
+	plugin: AgentClientPlugin,
+): void {
+	plugin.addCommand({
+		id: "add-selection-to-context",
+		name: "Add selected chat text to response context",
+		checkCallback: (checking) => {
+			const focused = plugin.viewRegistry.getFocused();
+			const activeEl = activeDocument.activeElement;
+			if (!isFocusGatedChatCommandEnabled(focused, activeEl)) {
+				return false;
+			}
+			if (!checking) {
+				plugin.app.workspace.trigger(
+					"agent-client:add-selection-to-context",
+					plugin.lastActiveChatViewId,
+				);
+			}
+			return true;
+		},
+	});
+}
+
 export function registerSessionScopedCommands(plugin: AgentClientPlugin): void {
 	registerAgentCommands(plugin);
 	registerPermissionCommands(plugin);
 	registerSessionModeCommands(plugin);
+	registerSelectionContextCommands(plugin);
 	registerBroadcastCommands(plugin);
 }
 

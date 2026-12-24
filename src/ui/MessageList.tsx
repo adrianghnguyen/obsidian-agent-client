@@ -1,7 +1,18 @@
 import * as React from "react";
-const { useRef, useState, useEffect, useCallback, useMemo } = React;
+const {
+	useRef,
+	useState,
+	useEffect,
+	useLayoutEffect,
+	useCallback,
+	useMemo,
+} = React;
 
-import type { ChatMessage, ElicitationResponse } from "../types/chat";
+import type {
+	ChatMessage,
+	ElicitationResponse,
+	SelectedChatSnippet,
+} from "../types/chat";
 import type { SessionState } from "../types/session";
 import type {
 	ToolCallFailureAnalysis,
@@ -10,7 +21,12 @@ import type {
 import type { AcpClient } from "../acp/acp-client";
 import type AgentClientPlugin from "../plugin";
 import type { IChatViewHost } from "./view-host";
-import { setIcon } from "obsidian";
+import { Menu, setIcon } from "obsidian";
+import {
+	computeSelectionPillPosition,
+	extractSelectionSnippet,
+	isSelectionInsideMessageList,
+} from "../services/chat-selection-context";
 import { buildDisplayListItems } from "../services/trace-turn";
 import { MessageBubble } from "./MessageBubble";
 import { TurnTraceRenderer } from "./TurnTraceRenderer";
@@ -95,6 +111,12 @@ export interface MessageListProps {
 	onForkFromMessage?: (messageId: string) => void;
 	/** Quick-reply callback (e.g. Approve button on feedback-requested plans). */
 	onQuickReply?: (text: string) => void;
+	/** Add selected chat text as response context in the composer. */
+	onAddSelectionContext?: (
+		snippet: Omit<SelectedChatSnippet, "id">,
+	) => void;
+	/** Optional ref exposing the scrollable message container element. */
+	messageContainerRef?: React.MutableRefObject<HTMLDivElement | null>;
 }
 
 /**
@@ -133,6 +155,8 @@ export function MessageList({
 	hasActiveElicitation = false,
 	onForkFromMessage,
 	onQuickReply,
+	onAddSelectionContext,
+	messageContainerRef,
 }: MessageListProps) {
 	const showConnecting =
 		!isSessionReady && !isRestoringSession && sessionState !== "error";
@@ -141,7 +165,23 @@ export function MessageList({
 		showConnecting ? bootStartedAtMs : null,
 	);
 
-	const containerRef = useRef<HTMLDivElement>(null);
+	const shellRef = useRef<HTMLDivElement | null>(null);
+	const containerRef = useRef<HTMLDivElement | null>(null);
+	const pillRef = useRef<HTMLButtonElement | null>(null);
+	const setScrollContainerRef = useCallback(
+		(el: HTMLDivElement | null) => {
+			containerRef.current = el;
+			if (messageContainerRef) {
+				messageContainerRef.current = el;
+			}
+		},
+		[messageContainerRef],
+	);
+	const [selectionPill, setSelectionPill] = useState<{
+		snippet: Omit<SelectedChatSnippet, "id">;
+		left: number;
+		top: number;
+	} | null>(null);
 	const [isAtBottom, setIsAtBottom] = useState(true);
 	const isAtBottomRef = useRef(true);
 	const streamDownwardsRef = useRef(streamResponsesDownwards);
@@ -613,6 +653,7 @@ export function MessageList({
 			checkIfAtBottom();
 			updateJumpToTopRef.current();
 			updateActiveTurnRef.current();
+			setSelectionPill(null);
 		};
 
 		view.registerDomEvent(container, "scroll", handleScroll);
@@ -643,6 +684,100 @@ export function MessageList({
 		updateActiveTurn();
 		checkIfAtBottom();
 	}, [isSending, displayItems, turnEntries, updateJumpToTop, updateActiveTurn, checkIfAtBottom]);
+
+	const updateSelectionPillFromBrowser = useCallback(() => {
+		if (!onAddSelectionContext) return;
+		const container = containerRef.current;
+		const shell = shellRef.current;
+		if (!container || !shell) return;
+		const doc = container.ownerDocument ?? document;
+		const selection = doc.getSelection();
+		const snippet = extractSelectionSnippet(selection, container);
+		if (!snippet || !selection || selection.rangeCount === 0) {
+			setSelectionPill(null);
+			return;
+		}
+		const rangeRect = selection.getRangeAt(0).getBoundingClientRect();
+		const shellRect = shell.getBoundingClientRect();
+		const { left, top } = computeSelectionPillPosition(
+			rangeRect,
+			shellRect,
+		);
+		setSelectionPill({ snippet, left, top });
+	}, [onAddSelectionContext]);
+
+	const handleMessagesContextMenu = useCallback(
+		(e: React.MouseEvent<HTMLDivElement>) => {
+			if (!onAddSelectionContext) return;
+			const container = containerRef.current;
+			const doc = container?.ownerDocument ?? document;
+			const selection = doc.getSelection();
+			const snippet = extractSelectionSnippet(selection, container);
+			if (!snippet) return;
+			e.preventDefault();
+			const menu = new Menu();
+			menu.addItem((item) => {
+				item.setTitle("Add selection to response context")
+					.setIcon("quote-glyph")
+					.onClick(() => {
+						onAddSelectionContext(snippet);
+						selection?.removeAllRanges();
+						setSelectionPill(null);
+					});
+			});
+			menu.showAtMouseEvent(e.nativeEvent);
+		},
+		[onAddSelectionContext],
+	);
+
+	useLayoutEffect(() => {
+		if (!selectionPill || !pillRef.current || !shellRef.current) return;
+		const pillEl = pillRef.current;
+		pillEl.style.setProperty(
+			"--ac-selection-pill-left",
+			`${selectionPill.left}px`,
+		);
+		pillEl.style.setProperty(
+			"--ac-selection-pill-top",
+			`${selectionPill.top}px`,
+		);
+	}, [selectionPill]);
+
+	useEffect(() => {
+		if (!selectionPill) return;
+		const container = containerRef.current;
+		const doc = container?.ownerDocument ?? document;
+
+		const onMouseDown = (event: MouseEvent) => {
+			const target = event.target as Node | null;
+			if (target && pillRef.current?.contains(target)) return;
+			setSelectionPill(null);
+		};
+		const onKeyDown = (event: KeyboardEvent) => {
+			if (event.key === "Escape") {
+				setSelectionPill(null);
+			}
+		};
+		const onSelectionChange = () => {
+			if (
+				!isSelectionInsideMessageList(
+					doc.getSelection(),
+					containerRef.current,
+				)
+			) {
+				setSelectionPill(null);
+			}
+		};
+
+		doc.addEventListener("mousedown", onMouseDown);
+		doc.addEventListener("keydown", onKeyDown);
+		doc.addEventListener("selectionchange", onSelectionChange);
+		return () => {
+			doc.removeEventListener("mousedown", onMouseDown);
+			doc.removeEventListener("keydown", onKeyDown);
+			doc.removeEventListener("selectionchange", onSelectionChange);
+		};
+	}, [selectionPill]);
 
 	const streamToggleIconRef = useCallback(
 		(el: HTMLButtonElement | null) => {
@@ -699,8 +834,14 @@ export function MessageList({
 	const virtualItems = virtualizer.getVirtualItems();
 
 	return (
-		<div className="agent-client-messages-shell">
-			<div ref={containerRef} className="agent-client-chat-view-messages">
+		<div ref={shellRef} className="agent-client-messages-shell">
+			<div
+				ref={setScrollContainerRef}
+				className="agent-client-chat-view-messages"
+				onMouseUp={updateSelectionPillFromBrowser}
+				onKeyUp={updateSelectionPillFromBrowser}
+				onContextMenu={handleMessagesContextMenu}
+			>
 				{/* Virtualized message list */}
 				<div
 					className="agent-client-virtual-list-inner"
@@ -849,6 +990,40 @@ export function MessageList({
 					aria-hidden="true"
 				/>
 			</div>
+
+			{/* Floating selection context pill */}
+			{selectionPill && onAddSelectionContext && (
+				<button
+					ref={pillRef}
+					type="button"
+					className="agent-client-selection-pill"
+					aria-label="Add selection to response context"
+					onMouseDown={(e) => e.preventDefault()}
+					onClick={() => {
+						const doc =
+							containerRef.current?.ownerDocument ?? document;
+						const selection = doc.getSelection();
+						const liveSnippet =
+							extractSelectionSnippet(
+								selection,
+								containerRef.current,
+							) ?? selectionPill.snippet;
+						onAddSelectionContext(liveSnippet);
+						selection?.removeAllRanges();
+						setSelectionPill(null);
+					}}
+				>
+					<span
+						className="agent-client-selection-pill-icon"
+						ref={(el) => {
+							if (el) setIcon(el, "quote");
+						}}
+					/>
+					<span className="agent-client-selection-pill-label">
+						Add to context
+					</span>
+				</button>
+			)}
 
 			{/* Scrollbar turn navigator rail (Antigravity-style) */}
 			<TurnNavRail

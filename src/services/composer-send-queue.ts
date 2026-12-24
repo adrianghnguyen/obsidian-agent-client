@@ -5,13 +5,14 @@
  * (connecting, restoring, mid-turn, or session error).
  */
 
-import type { AttachedFile } from "../types/chat";
+import type { AttachedFile, SelectedChatSnippet } from "../types/chat";
 import type { SessionState } from "../types/session";
 
 export interface QueuedComposerSend {
 	id: string;
 	text: string;
 	files: AttachedFile[];
+	selectedSnippets?: SelectedChatSnippet[];
 }
 
 export interface ComposerSendFlushGates {
@@ -31,20 +32,30 @@ export function createQueuedComposerSend(
 	text: string,
 	files?: AttachedFile[],
 	id?: string,
+	selectedSnippets?: SelectedChatSnippet[],
 ): QueuedComposerSend {
 	queuedSendSeq += 1;
 	return {
 		id: id ?? `queued-send-${queuedSendSeq}`,
 		text: text.trim(),
 		files: files && files.length > 0 ? [...files] : [],
+		selectedSnippets:
+			selectedSnippets && selectedSnippets.length > 0
+				? [...selectedSnippets]
+				: undefined,
 	};
 }
 
 export function hasComposerSendPayload(
 	text: string,
 	files?: AttachedFile[],
+	selectedSnippets?: SelectedChatSnippet[],
 ): boolean {
-	return text.trim() !== "" || (files?.length ?? 0) > 0;
+	return (
+		text.trim() !== "" ||
+		(files?.length ?? 0) > 0 ||
+		(selectedSnippets?.length ?? 0) > 0
+	);
 }
 
 export function canFlushComposerSend(gates: ComposerSendFlushGates): boolean {
@@ -130,11 +141,12 @@ export function resolveComposerSubmit(
 	text: string,
 	files: AttachedFile[] | undefined,
 	gates: ComposerSendFlushGates,
+	selectedSnippets?: SelectedChatSnippet[],
 ): ComposerSubmitResult {
-	if (!hasComposerSendPayload(text, files)) {
+	if (!hasComposerSendPayload(text, files, selectedSnippets)) {
 		return { kind: "empty" };
 	}
-	const item = createQueuedComposerSend(text, files);
+	const item = createQueuedComposerSend(text, files, undefined, selectedSnippets);
 	if (canFlushComposerSend(gates) && queue.length === 0) {
 		return { kind: "send", item };
 	}

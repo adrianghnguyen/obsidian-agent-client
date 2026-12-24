@@ -2,7 +2,8 @@ import * as React from "react";
 import { setIcon } from "obsidian";
 
 import type { NoteMetadata } from "../services/vault-service";
-import type { AttachedFile } from "../types/chat";
+import type { AttachedFile, SelectedChatSnippet } from "../types/chat";
+import { formatSnippetPreview } from "../services/chat-selection-context";
 import type {
 	ChatContextVariant,
 	FloatingNoteContextMode,
@@ -37,6 +38,10 @@ export interface ComposerContextRowProps {
 	message: string;
 	/** Remove a `@[[note]]` mention from the composer text. */
 	onRemoveMention: (noteTitle: string) => void;
+	/** Queued chat selection snippets. */
+	selectedSnippets?: SelectedChatSnippet[];
+	/** Remove a queued chat selection snippet. */
+	onRemoveSnippet?: (id: string) => void;
 }
 
 /**
@@ -62,6 +67,8 @@ export function ComposerContextRow({
 	onRemoveFile,
 	message,
 	onRemoveMention,
+	selectedSnippets = [],
+	onRemoveSnippet,
 }: ComposerContextRowProps) {
 	const isFloatingContext = showFloatingNoteContextControl(variant);
 	const showStandaloneModeGlyph = isFloatingContext && !showActiveNoteChip;
@@ -70,7 +77,8 @@ export function ComposerContextRow({
 	if (
 		!showActiveNoteChip &&
 		!showStandaloneModeGlyph &&
-		contextChips.length === 0
+		contextChips.length === 0 &&
+		selectedSnippets.length === 0
 	) {
 		return null;
 	}
@@ -175,6 +183,40 @@ export function ComposerContextRow({
 					/>
 				</button>
 			))}
+
+			{selectedSnippets.map((snippet) => {
+				const preview = formatSnippetPreview(snippet.text, 30);
+				return (
+					<button
+						key={snippet.id}
+						type="button"
+						className="agent-client-auto-mention-inline agent-client-context-chip agent-client-selection-chip"
+						onClick={() => onRemoveSnippet?.(snippet.id)}
+						title={`[${snippet.sourceLabel}]\n${snippet.text}`}
+						aria-label="Remove quoted selection"
+					>
+						<span
+							className="agent-client-selection-chip-icon"
+							ref={(el) => {
+								if (el) {
+									setIcon(el, "quote");
+								}
+							}}
+						/>
+						<span className="agent-client-mention-badge">
+							Quote: &ldquo;{preview}&rdquo;
+						</span>
+						<span
+							className="agent-client-auto-mention-toggle-icon"
+							ref={(el) => {
+								if (el) {
+									setIcon(el, "x");
+								}
+							}}
+						/>
+					</button>
+				);
+			})}
 		</div>
 	);
 }
