@@ -4,6 +4,15 @@ High-level overview of user-facing changes on this fork. Keep entries short — 
 
 ## [Unreleased]
 
+## 0.39.0-beta.2
+
+Quote selected text from any chat message, plan, or tool card directly into your next reply's context.
+
+### Added
+
+- **Select chat text to add to response context** — Highlighting text in the chat message list surfaces a floating `Add to context` pill (plus right-click menu item and `Mod+Shift+L` / palette command `Add selected chat text to response context`) with full sidebar and floating window parity.
+- **Stackable composer quote chips** — Selected snippets stack as removable `Quote: "..."` chips above the input box with source attribution (`plan.md`, `Thinking`, `Tool: ...`, `Your message`, `Assistant reply`), deduplication, draft preservation, and `<selected_context>` XML prompt injection without cluttering the textarea.
+
 ## 0.38.0
 
 Promote `0.38.0-beta.1` to stable.
