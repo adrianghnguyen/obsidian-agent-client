@@ -3,7 +3,7 @@ const { useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo } =
 	React;
 import { useSyncExternalStore } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { Menu, setIcon } from "obsidian";
+import { Menu, Notice, setIcon } from "obsidian";
 
 import type AgentClientPlugin from "../plugin";
 import type {
@@ -1260,7 +1260,7 @@ function FloatingTabPanel({
 	);
 }
 
-function FloatingChatTab({
+export function FloatingChatTab({
 	plugin,
 	viewId,
 	label,
@@ -1290,10 +1290,20 @@ function FloatingChatTab({
 		if (pinRef.current) setIcon(pinRef.current, "pin");
 	}, [pinned]);
 
-	const tabPress = useLongPress(onSelect, pinned ? onClose : onSelect);
+	const handleUnpinAndClose = useCallback(() => {
+		if (pinned && sessionId) {
+			void plugin.settingsService.setSessionPinned(sessionId, false);
+		}
+		onClose();
+	}, [pinned, sessionId, plugin, onClose]);
+
+	const handlePinnedShortPress = useCallback(() => {
+		new Notice("Hold × to unpin and close.");
+	}, []);
+
 	const closePress = useLongPress(
-		pinned ? () => {} : onClose,
-		onClose,
+		pinned ? handlePinnedShortPress : onClose,
+		pinned ? handleUnpinAndClose : onClose,
 	);
 
 	const handleMouseDown = (e: React.MouseEvent) => {
@@ -1327,13 +1337,17 @@ function FloatingChatTab({
 		[plugin, sessionId, pinCreateIfMissing, viewId],
 	);
 
-	const dockHint =
-		" Drag onto the sidebar or editor to dock.";
+	const dockHint = " Drag onto the sidebar or editor to dock.";
+	const closeLabel = !pinned
+		? "Close tab"
+		: closePress.armed
+			? "Release to unpin and close"
+			: "Hold to unpin and close";
 	return (
 		<div
 			className={`agent-client-floating-tab${isActive ? " is-active" : ""}${
 				unread ? " is-unread" : ""
-			}${pinned ? " is-pinned" : ""}${tabPress.armed ? " is-armed" : ""}`}
+			}${pinned ? " is-pinned" : ""}`}
 			draggable
 			onDragStart={(e) => {
 				e.stopPropagation();
@@ -1342,16 +1356,10 @@ function FloatingChatTab({
 					origin: "floating",
 				});
 			}}
-			onPointerDown={tabPress.onPointerDown}
-			onPointerUp={tabPress.onPointerUp}
-			onPointerLeave={tabPress.onPointerLeave}
+			onClick={onSelect}
 			onMouseDown={handleMouseDown}
 			onContextMenu={handleContextMenu}
-			title={
-				pinned
-					? `${label} — ${sessionStatusLabel(status)} (hold to close).${dockHint}`
-					: `${label} — ${sessionStatusLabel(status)}.${dockHint}`
-			}
+			title={`${label} — ${sessionStatusLabel(status)}${pinned ? " (pinned)" : ""}.${dockHint}`}
 		>
 			<SessionStatusIcon status={status} unread={unread} />
 			{pinned && (
@@ -1367,7 +1375,8 @@ function FloatingChatTab({
 				className={`agent-client-floating-tab-close${
 					closePress.armed ? " is-armed" : ""
 				}`}
-				title={pinned ? "Hold to close pinned tab" : "Close tab"}
+				title={closeLabel}
+				aria-label={closeLabel}
 				onPointerDown={(e) => {
 					e.stopPropagation();
 					closePress.onPointerDown(e);
@@ -1377,7 +1386,17 @@ function FloatingChatTab({
 					closePress.onPointerUp(e);
 				}}
 				onPointerLeave={closePress.onPointerLeave}
-				onClick={(e) => e.stopPropagation()}
+				onPointerCancel={closePress.onPointerLeave}
+				onClick={(e) => {
+					e.stopPropagation();
+					if (e.detail === 0) {
+						if (pinned) {
+							handlePinnedShortPress();
+						} else {
+							onClose();
+						}
+					}
+				}}
 			>
 				×
 			</button>

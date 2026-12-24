@@ -2583,6 +2583,16 @@ If your plugin does not need CSS, delete this file.
 	color: var(--color-blue, var(--text-accent));
 }
 
+.agent-client-toolbar-dropdown.is-partial-pin
+	.agent-client-toolbar-dropdown-pin {
+	opacity: 0.55;
+}
+
+.agent-client-toolbar-dropdown.is-partial-pin
+	.agent-client-toolbar-dropdown-pin svg {
+	fill: none;
+}
+
 .agent-client-toolbar-dropdown-pin {
 	display: inline-flex;
 	align-items: center;
@@ -2619,7 +2629,7 @@ If your plugin does not need CSS, delete this file.
 
 .agent-client-model-search-popover.is-compact {
 	width: max-content;
-	min-width: 168px;
+	min-width: 204px;
 	max-width: min(320px, calc(100vw - 16px));
 	padding: 4px;
 }
@@ -2629,6 +2639,107 @@ If your plugin does not need CSS, delete this file.
 	color: var(--text-muted);
 	font-size: var(--font-ui-smaller);
 	font-weight: var(--font-semibold);
+}
+
+.agent-client-model-search-title-inline {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	font-weight: var(--font-semibold);
+	padding-left: 4px;
+}
+
+.agent-client-model-search-step-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 2px 2px 6px;
+	margin-bottom: 4px;
+	border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.agent-client-model-search-step-header .agent-client-model-search-back {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	min-width: 0;
+	padding: 3px 6px;
+	margin: 0;
+	border: none;
+	border-radius: var(--radius-s);
+	background: transparent;
+	background-color: transparent;
+	box-shadow: none;
+	color: var(--text-normal);
+	font-size: var(--font-ui-small);
+	font-weight: var(--font-medium);
+	cursor: pointer;
+}
+
+.agent-client-model-search-step-header .agent-client-model-search-back:hover,
+.agent-client-model-search-step-header .agent-client-model-search-back:active {
+	background-color: var(--background-modifier-hover);
+	box-shadow: none;
+}
+
+.agent-client-model-search-step-header
+	.agent-client-model-search-back:focus-visible {
+	outline: 2px solid var(--color-blue, var(--text-accent));
+	outline-offset: 1px;
+	box-shadow: none;
+}
+
+.agent-client-model-search-back-icon {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	color: var(--text-muted);
+	flex-shrink: 0;
+}
+
+.agent-client-model-search-back-icon svg {
+	width: 13px;
+	height: 13px;
+}
+
+.agent-client-model-search-back-label {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.agent-client-model-search-step-title {
+	color: var(--text-faint);
+	font-size: var(--font-ui-smaller);
+	font-weight: var(--font-medium);
+	white-space: nowrap;
+	flex-shrink: 0;
+	padding-right: 4px;
+}
+
+.agent-client-model-search-next-icon {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	margin-left: auto;
+	color: var(--text-faint);
+	opacity: 0;
+	flex-shrink: 0;
+	transition: opacity 100ms ease;
+}
+
+.agent-client-model-search-next-icon svg {
+	width: 12px;
+	height: 12px;
+}
+
+.agent-client-model-search-row:hover .agent-client-model-search-next-icon,
+.agent-client-model-search-row.is-highlighted
+	.agent-client-model-search-next-icon,
+.agent-client-model-search-option:focus-visible
+	.agent-client-model-search-next-icon {
+	opacity: 0.85;
 }
 
 .agent-client-model-search-input {
@@ -2674,7 +2785,7 @@ If your plugin does not need CSS, delete this file.
 	background-color: var(--background-modifier-hover);
 }
 
-.agent-client-model-search-option {
+.agent-client-model-search-popover .agent-client-model-search-option {
 	display: flex;
 	align-items: center;
 	justify-content: flex-start;
@@ -2693,6 +2804,13 @@ If your plugin does not need CSS, delete this file.
 	cursor: pointer;
 }
 
+.agent-client-model-search-popover
+	.agent-client-model-search-option:focus-visible {
+	outline: 2px solid var(--color-blue, var(--text-accent));
+	outline-offset: -2px;
+	box-shadow: none;
+}
+
 .agent-client-model-search-row .agent-client-model-search-option {
 	flex: 1 1 auto;
 	min-width: 0;
@@ -2701,17 +2819,19 @@ If your plugin does not need CSS, delete this file.
 	box-shadow: none;
 }
 
-.agent-client-model-search-option.is-highlighted,
-.agent-client-model-search-option:hover {
+.agent-client-model-search-popover
+	.agent-client-model-search-option.is-highlighted,
+.agent-client-model-search-popover .agent-client-model-search-option:hover {
 	background-color: var(--background-modifier-hover);
+	box-shadow: none;
 }
 
 .agent-client-model-search-row .agent-client-model-search-option:hover {
 	background-color: transparent;
 }
 
-.agent-client-model-search-option.is-checked {
-	box-shadow: inset 2px 0 0 var(--interactive-accent);
+.agent-client-model-search-popover .agent-client-model-search-option.is-checked {
+	box-shadow: inset 2px 0 0 var(--color-blue, var(--text-accent));
 }
 
 .agent-client-model-search-row .agent-client-model-search-option.is-checked {
@@ -4431,11 +4551,6 @@ If your plugin does not need CSS, delete this file.
 	padding-left: 8px;
 }
 
-.agent-client-floating-tab.is-armed,
-.agent-client-floating-tab-close.is-armed {
-	color: var(--text-error, var(--color-red, #e04646));
-}
-
 .agent-client-floating-tab-pin {
 	display: flex;
 	align-items: center;
@@ -4475,7 +4590,7 @@ body.agent-client-placement-dragging-floating .agent-client-floating-view-root {
 	pointer-events: none;
 }
 
-.agent-client-floating-tab-close {
+.agent-client-floating-tab .agent-client-floating-tab-close {
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -4485,6 +4600,8 @@ body.agent-client-placement-dragging-floating .agent-client-floating-view-root {
 	border: none;
 	border-radius: 4px;
 	background: transparent;
+	background-color: transparent;
+	box-shadow: none;
 	color: var(--text-muted);
 	font-size: 14px;
 	line-height: 1;
@@ -4492,9 +4609,34 @@ body.agent-client-placement-dragging-floating .agent-client-floating-view-root {
 	flex-shrink: 0;
 }
 
-.agent-client-floating-tab-close:hover {
+.agent-client-floating-tab .agent-client-floating-tab-close:hover,
+.agent-client-floating-tab .agent-client-floating-tab-close:active {
 	background: var(--background-modifier-hover);
+	box-shadow: none;
 	color: var(--text-normal);
+}
+
+.agent-client-floating-tab .agent-client-floating-tab-close:focus-visible {
+	outline: 2px solid var(--color-blue, var(--text-accent));
+	outline-offset: 1px;
+	box-shadow: none;
+}
+
+.agent-client-floating-tab .agent-client-floating-tab-close.is-armed,
+.agent-client-floating-tab .agent-client-floating-tab-close.is-armed:hover,
+.agent-client-floating-tab .agent-client-floating-tab-close.is-armed:active {
+	color: var(--text-error, var(--color-red, #e04646));
+	background: color-mix(
+		in srgb,
+		var(--text-error, var(--color-red, #e04646)) 16%,
+		transparent
+	);
+	box-shadow: inset 0 0 0 1px
+		color-mix(
+			in srgb,
+			var(--text-error, var(--color-red, #e04646)) 45%,
+			transparent
+		);
 }
 
 .agent-client-floating-tab-add.agent-client-header-button {

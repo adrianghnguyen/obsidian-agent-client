@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 /**
  * Hook that distinguishes between a short click (tap) and a long press.
@@ -38,6 +38,8 @@ export function useLongPress(
 			timerRef.current = null;
 		}
 	}, []);
+
+	useEffect(() => clearTimer, [clearTimer]);
 
 	const onPointerDown = useCallback(
 		(e: React.PointerEvent) => {
