@@ -4,6 +4,19 @@ High-level overview of user-facing changes on this fork. Keep entries short — 
 
 ## [Unreleased]
 
+## 0.41.4-beta.1
+
+Toolbar hotkey popover tooltips, wider active-note attached pill, and clickable vault files in conversation.
+
+### Fixed
+
+- **Toolbar hotkey popover tooltips** — Added `aria-label` and `data-tooltip-position="top"` alongside `title` on the Model/Effort picker and all sibling toolbar selectors (mode, verbosity, and config dropdowns), refreshing synchronously on hover/focus so Obsidian's popover tooltip reflects bound, changed, or unbound hotkeys immediately.
+- **Active-note attached pill width & tooltip** — Removed premature width compression on the merged active-note pill so it expands to its natural width up to the composer row width, and added the full note name (and selection line range when present) to its tooltip and `aria-label`.
+
+### Added
+
+- **Clickable vault files in conversation** — Clicking assistant message footer pills or in-vault file paths shown on tool call cards (edit, read, etc.) focuses an already-open tab for that file or opens a new tab otherwise, jumping to line numbers or headings when present. Out-of-vault and missing paths remain plain text.
+
 ## 0.41.2
 
 Anchor the floating "Add to context" selection pill at the end of the highlighted text instead of centered above the selection box.
