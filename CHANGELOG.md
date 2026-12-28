@@ -4,6 +4,10 @@ High-level overview of user-facing changes on this fork. Keep entries short — 
 
 ## [Unreleased]
 
+## 0.41.4
+
+Promote `0.41.4-beta.1` to stable.
+
 ## 0.41.4-beta.1
 
 Toolbar hotkey popover tooltips, wider active-note attached pill, and clickable vault files in conversation.
