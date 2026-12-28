@@ -133,6 +133,7 @@ export function SearchableModelDropdown({
 	const popoverRef = useRef<HTMLDivElement>(null);
 	const searchRef = useRef<HTMLInputElement>(null);
 	const openedByHotkeyRef = useRef(false);
+	const chipTitleRef = useRef(title);
 	const [open, setOpen] = useState(false);
 	const [step, setStep] = useState<"primary" | "secondary">("primary");
 	const [query, setQuery] = useState("");
@@ -152,7 +153,14 @@ export function SearchableModelDropdown({
 	}, [getHotkeyHint]);
 
 	const refreshHotkeyHint = useCallback(() => {
-		setHotkeyHint(getHotkeyHint?.());
+		const nextHint = getHotkeyHint?.();
+		setHotkeyHint(nextHint);
+		const nextDisplayTitle = appendHotkeyHint(
+			chipTitleRef.current,
+			nextHint,
+		);
+		buttonRef.current?.setAttribute("aria-label", nextDisplayTitle);
+		buttonRef.current?.setAttribute("title", nextDisplayTitle);
 	}, [getHotkeyHint]);
 
 	useEffect(() => {
@@ -543,6 +551,7 @@ export function SearchableModelDropdown({
 				? `${title} (default: ${pinnedItemLabel})`
 				: title;
 	}
+	chipTitleRef.current = chipTitle;
 
 	const onSearchKeyDown = useCallback(
 		(event: React.KeyboardEvent<HTMLInputElement>) => {
@@ -893,6 +902,8 @@ export function SearchableModelDropdown({
 				type="button"
 				className={wrapperClass}
 				title={displayTitle}
+				aria-label={displayTitle}
+				data-tooltip-position="top"
 				aria-expanded={open}
 				aria-haspopup={triggerHasDialog ? "dialog" : "listbox"}
 				onMouseEnter={refreshHotkeyHint}

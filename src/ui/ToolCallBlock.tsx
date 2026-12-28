@@ -10,6 +10,7 @@ import { LucideIcon } from "./shared/IconButton";
 import { MarkdownRenderer } from "./shared/MarkdownRenderer";
 import { PlanDocumentBlock } from "./PlanDocumentBlock";
 import { toRelativePath } from "../utils/paths";
+import { openVaultFileInTab, resolveVaultFile } from "../utils/open-vault-file";
 import {
 	findCursorPlanBySessionId,
 	extractPlanMarkdownBody,
@@ -339,15 +340,53 @@ export const ToolCallBlock = React.memo(function ToolCallBlock({
 					locations.length > 0 &&
 					!hideLocationsWhenFolded && (
 					<div className="agent-client-message-tool-call-locations">
-						{locations.map((loc, idx) => (
-							<span
-								key={idx}
-								className="agent-client-message-tool-call-location"
-							>
-								{toRelativePath(loc.path, vaultPath)}
-								{loc.line != null && `:${loc.line}`}
-							</span>
-						))}
+						{locations.map((loc, idx) => {
+							const relPath = toRelativePath(loc.path, vaultPath);
+							const lineSuffix =
+								loc.line != null ? `:${loc.line}` : "";
+							const displayLocation = `${relPath}${lineSuffix}`;
+							const resolved = resolveVaultFile(plugin, loc.path);
+
+							if (resolved) {
+								const openLabel = `Open ${displayLocation}`;
+								return (
+									<button
+										key={idx}
+										type="button"
+										className="agent-client-message-tool-call-location is-clickable"
+										title={openLabel}
+										aria-label={openLabel}
+										data-tooltip-position="top"
+										onClick={(e) => {
+											e.stopPropagation();
+											void openVaultFileInTab(plugin, {
+												path: resolved.path,
+												line: loc.line ?? undefined,
+											});
+										}}
+										onKeyDown={(e) => {
+											if (
+												e.key === "Enter" ||
+												e.key === " "
+											) {
+												e.stopPropagation();
+											}
+										}}
+									>
+										{displayLocation}
+									</button>
+								);
+							}
+
+							return (
+								<span
+									key={idx}
+									className="agent-client-message-tool-call-location"
+								>
+									{displayLocation}
+								</span>
+							);
+						})}
 					</div>
 				)}
 				{showBody && failureReason && (

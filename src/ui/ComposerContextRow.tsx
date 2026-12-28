@@ -87,6 +87,15 @@ export function ComposerContextRow({
 	const toggleTitle = isAttached
 		? "Remove the active note from the next message"
 		: "Attach the active note to the next message";
+	const selectionSuffix = activeNote?.selection
+		? `:${activeNote.selection.from.line + 1}-${activeNote.selection.to.line + 1}`
+		: "";
+	const fullActiveNoteLabel = activeNote
+		? `@${activeNote.name}${selectionSuffix}`
+		: "";
+	const toggleTooltip = fullActiveNoteLabel
+		? `${fullActiveNoteLabel} — ${toggleTitle}`
+		: toggleTitle;
 	const onToggleChip = isAttached ? onRemoveActiveNote : onAttachActiveNote;
 
 	const noteBadge = activeNote && (
@@ -141,7 +150,9 @@ export function ComposerContextRow({
 					<button
 						type="button"
 						className="agent-client-mention-toggle"
-						title={toggleTitle}
+						title={toggleTooltip}
+						aria-label={toggleTooltip}
+						data-tooltip-position="top"
 						onClick={onToggleChip}
 					>
 						{noteBadge}

@@ -105,8 +105,12 @@ function ToolbarDropdown({
 	}, [getHotkeyHint]);
 
 	const refreshHotkeyHint = useCallback(() => {
-		setHotkeyHint(getHotkeyHint?.());
-	}, [getHotkeyHint]);
+		const nextHint = getHotkeyHint?.();
+		setHotkeyHint(nextHint);
+		const nextDisplayTitle = appendHotkeyHint(title, nextHint);
+		buttonRef.current?.setAttribute("aria-label", nextDisplayTitle);
+		buttonRef.current?.setAttribute("title", nextDisplayTitle);
+	}, [getHotkeyHint, title]);
 
 	useEffect(() => {
 		if (chevronRef.current) {
@@ -180,6 +184,8 @@ function ToolbarDropdown({
 			type="button"
 			className={wrapperClass}
 			title={displayTitle}
+			aria-label={displayTitle}
+			data-tooltip-position="top"
 			onMouseEnter={refreshHotkeyHint}
 			onFocus={refreshHotkeyHint}
 			onClick={handleClick}

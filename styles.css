@@ -1041,6 +1041,26 @@ If your plugin does not need CSS, delete this file.
 	font-size: 0.9em;
 }
 
+button.agent-client-message-tool-call-location.is-clickable {
+	background: none;
+	border: none;
+	padding: 0;
+	margin: 0;
+	box-shadow: none;
+	text-align: left;
+	cursor: pointer;
+	color: var(--text-accent);
+	font-family: var(--font-monospace);
+	font-size: 0.9em;
+	height: auto;
+	line-height: inherit;
+	font-weight: inherit;
+}
+
+button.agent-client-message-tool-call-location.is-clickable:hover {
+	text-decoration: underline;
+}
+
 .agent-client-message-tool-call-command {
 	color: var(--text-muted);
 	margin: 4px 0;
@@ -2241,7 +2261,9 @@ If your plugin does not need CSS, delete this file.
 	align-items: center;
 	justify-content: space-between;
 	gap: 4px;
+	flex: 1 1 auto;
 	min-width: 0;
+	max-width: 100%;
 	padding: 0;
 	margin: 0;
 	cursor: pointer;
@@ -2253,6 +2275,14 @@ If your plugin does not need CSS, delete this file.
 	font: inherit;
 	color: inherit;
 	text-align: left;
+}
+
+.agent-client-composer-context-row
+	.agent-client-auto-mention-merged
+	.agent-client-mention-badge {
+	flex: 1 1 auto;
+	min-width: 0;
+	max-width: none;
 }
 
 .agent-client-floating-note-context-cycle {

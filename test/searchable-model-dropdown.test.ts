@@ -537,13 +537,17 @@ describe("SearchableModelDropdown", () => {
 		);
 
 		const trigger = screen.getByTitle("Model (Ctrl+Shift+M)");
+		expect(trigger.getAttribute("aria-label")).toBe("Model (Ctrl+Shift+M)");
+		expect(trigger.getAttribute("data-tooltip-position")).toBe("top");
 		boundHint = "Alt+M";
 		fireEvent.mouseEnter(trigger);
 		expect(trigger.getAttribute("title")).toBe("Model (Alt+M)");
+		expect(trigger.getAttribute("aria-label")).toBe("Model (Alt+M)");
 
 		boundHint = undefined;
 		fireEvent.mouseEnter(trigger);
 		expect(trigger.getAttribute("title")).toBe("Model");
+		expect(trigger.getAttribute("aria-label")).toBe("Model");
 
 		act(() => {
 			handleRef.current?.toggleFromHotkey();

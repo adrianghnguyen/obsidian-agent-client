@@ -12,6 +12,7 @@ import {
 	type ResolvedVaultRef,
 	type ResolveVaultPath,
 } from "../utils/message-vault-refs";
+import { openVaultFileInTab } from "../utils/open-vault-file";
 
 function vaultBasePath(plugin: AgentClientPlugin): string | null {
 	const adapter = plugin.app.vault.adapter;
@@ -32,9 +33,7 @@ function resolvePathWithPlugin(plugin: AgentClientPlugin): ResolveVaultPath {
 function openVaultRef(plugin: AgentClientPlugin, ref: ResolvedVaultRef): void {
 	const path = ref.resolvedPath ?? ref.path;
 	if (!path) return;
-	const heading = ref.heading;
-	const target = heading ? `${path}#${heading}` : path;
-	void plugin.app.workspace.openLinkText(target, "");
+	void openVaultFileInTab(plugin, { path, heading: ref.heading });
 }
 
 function VaultRefPill({

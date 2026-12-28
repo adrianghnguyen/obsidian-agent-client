@@ -22,8 +22,16 @@ function mentioned(
 	};
 }
 
-function makePlugin() {
+function makePlugin(
+	leaves: Array<{
+		view?: { file?: { path: string } };
+		openFile?: ReturnType<typeof vi.fn>;
+	}> = [],
+) {
 	const openLinkText = vi.fn();
+	const newLeafOpenFile = vi.fn().mockResolvedValue(undefined);
+	const getLeaf = vi.fn(() => ({ openFile: newLeafOpenFile }));
+	const revealLeaf = vi.fn().mockResolvedValue(undefined);
 	const files: Record<string, TFile> = {
 		"Notes/Alpha.md": new TFile("Notes/Alpha.md", "Alpha"),
 		"Notes/Beta.md": new TFile("Notes/Beta.md", "Beta"),
@@ -47,15 +55,23 @@ function makePlugin() {
 					return hit ?? null;
 				},
 			},
-			workspace: { openLinkText },
+			workspace: {
+				openLinkText,
+				getLeaf,
+				revealLeaf,
+				iterateAllLeaves: (cb: (leaf: unknown) => void) => {
+					for (const leaf of leaves) cb(leaf);
+				},
+			},
 		},
 	} as unknown as AgentClientPlugin;
-	return { plugin, openLinkText };
+	return { plugin, files, openLinkText, getLeaf, newLeafOpenFile, revealLeaf };
 }
 
 describe("MessageVaultRefsRow", () => {
-	it("renders resolved pills and opens the note on click", () => {
-		const { plugin, openLinkText } = makePlugin();
+	it("renders resolved pills and opens the note in a new tab when not open", () => {
+		const { plugin, files, getLeaf, newLeafOpenFile, revealLeaf } =
+			makePlugin();
 		render(
 			React.createElement(MessageVaultRefsRow, {
 				plugin,
@@ -71,7 +87,34 @@ describe("MessageVaultRefsRow", () => {
 		expect(screen.getByLabelText("Open Alpha")).toBeTruthy();
 		expect(screen.getByLabelText("Open Beta")).toBeTruthy();
 		fireEvent.click(screen.getByLabelText("Open Alpha"));
-		expect(openLinkText).toHaveBeenCalledWith("Notes/Alpha.md", "");
+		expect(revealLeaf).not.toHaveBeenCalled();
+		expect(getLeaf).toHaveBeenCalledWith("tab");
+		expect(newLeafOpenFile).toHaveBeenCalledWith(
+			files["Notes/Alpha.md"],
+			undefined,
+		);
+	});
+
+	it("focuses an existing open tab instead of opening a duplicate tab", async () => {
+		const existingLeaf = {
+			view: { file: { path: "Notes/Beta.md" } },
+			openFile: vi.fn().mockResolvedValue(undefined),
+		};
+		const { plugin, getLeaf, revealLeaf } = makePlugin([existingLeaf]);
+		render(
+			React.createElement(MessageVaultRefsRow, {
+				plugin,
+				refs: [
+					mentioned("Beta", {
+						kind: "edited",
+						path: "Notes/Beta.md",
+					}),
+				],
+			}),
+		);
+		fireEvent.click(screen.getByLabelText("Open Beta"));
+		expect(revealLeaf).toHaveBeenCalledWith(existingLeaf);
+		expect(getLeaf).not.toHaveBeenCalled();
 	});
 
 	it("mutes unresolved titles and does not open them", () => {

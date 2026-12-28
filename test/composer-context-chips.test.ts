@@ -78,4 +78,41 @@ describe("ComposerContextRow @[[note]] chips", () => {
 		expect(chips.length).toBe(2);
 		expect(chips[1].getAttribute("title")).toBe("report.md");
 	});
+
+	it("exposes full active note name and selection line range in tooltip and aria-label", () => {
+		render(
+			React.createElement(ComposerContextRow, {
+				variant: "sidebar",
+				activeNote: {
+					name: "Very Long Architecture Specification Note",
+					path: "Docs/Very Long Architecture Specification Note.md",
+					content: "hello",
+					modified: 0,
+					selection: {
+						text: "hello",
+						from: { line: 4, ch: 0 },
+						to: { line: 11, ch: 5 },
+					},
+				},
+				showActiveNoteChip: true,
+				isAttached: true,
+				floatingNoteContextMode: "first",
+				onRemoveActiveNote: vi.fn(),
+				onAttachActiveNote: vi.fn(),
+				attachedFiles: [],
+				onRemoveFile: vi.fn(),
+				message: "",
+				onRemoveMention: vi.fn(),
+			}),
+		);
+		const toggle = document.querySelector(
+			".agent-client-mention-toggle",
+		) as HTMLButtonElement;
+		expect(toggle).toBeTruthy();
+		const expected =
+			"@Very Long Architecture Specification Note:5-12 — Remove the active note from the next message";
+		expect(toggle.getAttribute("title")).toBe(expected);
+		expect(toggle.getAttribute("aria-label")).toBe(expected);
+		expect(toggle.getAttribute("data-tooltip-position")).toBe("top");
+	});
 });
