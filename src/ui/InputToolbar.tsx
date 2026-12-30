@@ -49,6 +49,25 @@ interface ToolbarDropdownItem {
 	label: string;
 	description?: string;
 	groupName?: string;
+	hint?: string;
+	noSecondaryStep?: boolean;
+}
+
+const ORCHESTRATOR_MODEL_PATTERN = /^gemini-pro-orchestrator(-|$)/i;
+const MANAGED_EFFORT_HINT = "Managed";
+const MANAGED_EFFORT_DESCRIPTION =
+	"Effort is managed automatically (defaults to High). Selecting skips Thinking Level. Configure in agy with /model.";
+
+function enrichModelItem(item: ToolbarDropdownItem): ToolbarDropdownItem {
+	if (ORCHESTRATOR_MODEL_PATTERN.test(item.value)) {
+		return {
+			...item,
+			hint: MANAGED_EFFORT_HINT,
+			description: item.description ?? MANAGED_EFFORT_DESCRIPTION,
+			noSecondaryStep: true,
+		};
+	}
+	return item;
 }
 
 function buildMenuItemTitle(
@@ -227,6 +246,7 @@ function buildSelectDropdownData(option: SessionConfigOption): {
 	items: ToolbarDropdownItem[];
 	label: string;
 	title: string;
+	triggerTitle?: string;
 } | null {
 	if (option.type !== "select") return null;
 	const flatOptions = flattenConfigSelectOptions(option.options);
@@ -254,11 +274,22 @@ function buildSelectDropdownData(option: SessionConfigOption): {
 		}));
 	}
 
+	const isModelOption = option.category === "model";
+
+	if (isModelOption) {
+		items = items.map(enrichModelItem);
+	}
+
 	const currentItem = items.find((it) => it.value === option.currentValue);
+	const baseTitle = option.description ?? option.name;
 	return {
 		items,
 		label: currentItem?.label ?? option.name,
-		title: option.description ?? option.name,
+		title: baseTitle,
+		triggerTitle:
+			isModelOption && currentItem?.description
+				? `${baseTitle} — ${currentItem.description}`
+				: undefined,
 	};
 }
 
@@ -452,7 +483,7 @@ export function InputToolbar({
 						const data = buildSelectDropdownData(option);
 						if (!data) return null;
 
-						const { items, label, title } = data;
+						const { items, label, title, triggerTitle } = data;
 						const isModeOption =
 							option.category === "mode" ||
 							findModeConfigOption([option]) !== undefined;
@@ -550,6 +581,7 @@ export function InputToolbar({
 								<SearchableModelDropdown
 									{...dropdownProps}
 									{...handleProps}
+									triggerTitle={triggerTitle}
 									searchable={shouldSearchModelList(
 										isModelOption,
 										items.length,

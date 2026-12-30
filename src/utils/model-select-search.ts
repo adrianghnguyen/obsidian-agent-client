@@ -11,6 +11,10 @@ export interface ModelSelectItem {
 	label: string;
 	description?: string;
 	groupName?: string;
+	/** Short inline label shown on the row (e.g. "Managed effort"). */
+	hint?: string;
+	/** When true, picking this primary row closes immediately instead of opening the secondary step. */
+	noSecondaryStep?: boolean;
 }
 
 export type ModelMenuRow =

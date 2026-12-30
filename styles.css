@@ -2840,7 +2840,7 @@ button.agent-client-message-tool-call-location.is-clickable:hover {
 }
 
 .agent-client-model-search-step-title {
-	color: var(--text-faint);
+	color: color-mix(in srgb, var(--text-normal) 68%, var(--background-secondary));
 	font-size: var(--font-ui-smaller);
 	font-weight: var(--font-medium);
 	white-space: nowrap;
@@ -2853,7 +2853,7 @@ button.agent-client-message-tool-call-location.is-clickable:hover {
 	align-items: center;
 	justify-content: center;
 	margin-left: auto;
-	color: var(--text-faint);
+	color: color-mix(in srgb, var(--text-normal) 68%, var(--background-secondary));
 	opacity: 0;
 	flex-shrink: 0;
 	transition: opacity 100ms ease;
@@ -2862,6 +2862,19 @@ button.agent-client-message-tool-call-location.is-clickable:hover {
 .agent-client-model-search-next-icon svg {
 	width: 12px;
 	height: 12px;
+}
+
+.agent-client-model-search-hint {
+	margin-left: auto;
+	padding: 1px 6px;
+	border-radius: 999px;
+	background-color: var(--background-modifier-hover);
+	font-size: 10.5px;
+	font-weight: var(--font-normal);
+	line-height: 1.4;
+	color: color-mix(in srgb, var(--text-normal) 72%, var(--background-secondary));
+	white-space: nowrap;
+	flex-shrink: 0;
 }
 
 .agent-client-model-search-row:hover .agent-client-model-search-next-icon,
