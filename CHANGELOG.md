@@ -4,6 +4,19 @@ High-level overview of user-facing changes on this fork. Keep entries short — 
 
 ## [Unreleased]
 
+## 0.43.0-beta.1
+
+Polish the model picker for Antigravity Orchestrator models with a `Managed` pill, immediate single-step selection, and clear hover tooltips.
+
+### Added
+
+- **Orchestrator `Managed` badge & tooltip** — Labels `Orchestrator (Neon)` and `Orchestrator (Carbon)` with a subtle `Managed` pill and explains via tooltip and screen-reader `aria-label` that effort defaults to High, selecting skips Thinking Level, and Planner/Executor settings can be configured in `agy` with `/model`.
+
+### Fixed
+
+- **Immediate single-step selection for Orchestrator** — Clicking or pressing `Enter` on `Orchestrator (Neon)` / `(Carbon)` closes the picker cleanly without briefly flashing the Thinking Level step, and `ArrowRight` is guarded cleanly in both compact and searchable (>10 models) modes.
+- **Single-line popover header** — Added `triggerTitle` so the detailed tooltip appears on hover without wrapping inside the open model picker header.
+
 ## 0.42.0
 
 In-chat update notifications for Antigravity CLI and Cursor CLI, backed by a harness registry contract test.
