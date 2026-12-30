@@ -314,10 +314,12 @@ export function MessageList({
 	const latestItemIndex = displayItems.length - 1;
 	const latestItemStart =
 		latestItemIndex >= 0 ? (getTurnItemStart(latestItemIndex) ?? -1) : -1;
+	const hasReplyForTurn =
+		lastUserIndex >= 0 && latestItemIndex > lastUserIndex;
 	const spacerAnchorStart =
 		!isSending || lastUserIndex < 0
 			? -1
-			: latestItemIndex > lastUserIndex && latestItemStart >= 0
+			: hasReplyForTurn && latestItemStart >= 0
 				? latestItemStart
 				: lastUserStart;
 
@@ -328,7 +330,10 @@ export function MessageList({
 		anchorStart: spacerAnchorStart,
 		totalContentHeight: totalVirtualSize,
 		loadingIndicatorHeight: isSending ? 36 : 0,
-		maxSpacerPx: STREAM_DOWNWARDS_MAX_SPACER_PX,
+		topInsetPx: hasReplyForTurn ? 0 : STREAM_DOWNWARDS_TOP_INSET_PX,
+		maxSpacerPx: hasReplyForTurn
+			? undefined
+			: STREAM_DOWNWARDS_MAX_SPACER_PX,
 	});
 
 	// ============================================================
@@ -392,7 +397,13 @@ export function MessageList({
 			return;
 		}
 
-		const { itemStart, itemHeight } = metrics;
+		// `translateY` is relative to `.agent-client-virtual-list-inner`, which
+		// starts below the scroll container's top padding (16px). Add that offset
+		// so `itemStart` matches `scrollTop` coordinates and Jump to top does not
+		// pop up over a reply already aligned at the top edge.
+		const innerOffsetTop = inner?.offsetTop ?? 0;
+		const itemStart = metrics.itemStart + innerOffsetTop;
+		const { itemHeight } = metrics;
 		const scrollTop = container.scrollTop;
 		const clientHeight = container.clientHeight;
 
@@ -488,9 +499,13 @@ export function MessageList({
 	}, []);
 
 	const scrollIndexToTop = useCallback(
-		(displayIndex: number, opts?: { updateTurn?: boolean }) => {
+		(
+			displayIndex: number,
+			opts?: { updateTurn?: boolean; topInsetPx?: number },
+		) => {
 			const container = containerRef.current;
 			if (!container) return;
+			const topInset = opts?.topInsetPx ?? STREAM_DOWNWARDS_TOP_INSET_PX;
 			virtualizer.scrollToIndex(displayIndex, { align: "start" });
 			window.requestAnimationFrame(() => {
 				virtualizer.scrollToIndex(displayIndex, { align: "start" });
@@ -506,7 +521,7 @@ export function MessageList({
 							container.scrollTop +
 								(targetRect.top -
 									containerRect.top -
-									STREAM_DOWNWARDS_TOP_INSET_PX),
+									topInset),
 						);
 					}
 				}
@@ -550,7 +565,10 @@ export function MessageList({
 					scrollSmoothRef.current = false;
 					lastJumpedLatestKeyRef.current = lastKey;
 					pendingLatestJumpRef.current = false;
-					scrollIndexToTop(lastIdx, { updateTurn: true });
+					scrollIndexToTop(lastIdx, {
+						updateTurn: true,
+						topInsetPx: 0,
+					});
 					return;
 				}
 				pendingLatestJumpRef.current = true;
@@ -649,6 +667,7 @@ export function MessageList({
 						window.requestAnimationFrame(() => {
 							scrollIndexToTopRef.current(lastIdx, {
 								updateTurn: true,
+								topInsetPx: 0,
 							});
 						});
 					}
