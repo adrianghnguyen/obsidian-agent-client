@@ -208,4 +208,62 @@ describe("InputToolbar popover tooltips", () => {
 		);
 		expect(modeBtn.getAttribute("data-tooltip-position")).toBe("top");
 	});
+
+	it("labels Orchestrator models as Managed effort and surfaces description on the trigger tooltip", () => {
+		const orchConfig: SessionConfigOption[] = [
+			{
+				type: "select",
+				id: "model",
+				name: "Model",
+				category: "model",
+				currentValue: "gemini-pro-orchestrator-neon",
+				options: [
+					{ value: "gemini-4-neon", name: "Gemini Neon" },
+					{
+						value: "gemini-pro-orchestrator-neon",
+						name: "Orchestrator (Neon)",
+					},
+					{
+						value: "gemini-pro-orchestrator",
+						name: "Orchestrator (Carbon)",
+					},
+				],
+			},
+		];
+
+		const { container } = render(
+			React.createElement(InputToolbar, {
+				isSending: false,
+				isSendDisabled: false,
+				hasContent: false,
+				queuesOnSend: false,
+				onSend: vi.fn(),
+				onStop: vi.fn(),
+				configOptions: orchConfig,
+				onConfigOptionChange: vi.fn(),
+				traceVerbosity: "compact",
+				onTraceVerbosityChange: vi.fn(),
+			}),
+		);
+
+		const modelBtn = container.querySelector(
+			".agent-client-config-selector-model",
+		) as HTMLButtonElement;
+		expect(modelBtn.getAttribute("title")).toContain("skips Thinking Level");
+		expect(modelBtn.getAttribute("title")).toContain("agy with /model");
+
+		fireEvent.click(modelBtn);
+		const header = document.querySelector(
+			".agent-client-model-search-title",
+		);
+		expect(header?.textContent).toBe("Model");
+		const neonRow = Array.from(
+			document.querySelectorAll(".agent-client-model-search-option"),
+		).find((el) => el.textContent?.includes("Orchestrator (Neon)"));
+		const carbonRow = Array.from(
+			document.querySelectorAll(".agent-client-model-search-option"),
+		).find((el) => el.textContent?.includes("Orchestrator (Carbon)"));
+		expect(neonRow?.textContent).toContain("Managed");
+		expect(carbonRow?.textContent).toContain("Managed");
+	});
 });

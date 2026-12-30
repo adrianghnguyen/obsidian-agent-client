@@ -51,6 +51,8 @@ export interface SearchableModelDropdownProps {
 	onTogglePin?: (value: string) => void;
 	/** Optional second-step option (e.g., effort/thought level after picking a model). */
 	secondary?: SecondarySelectConfig;
+	/** Optional override for the closed trigger button's hover tooltip (defaults to `title`). */
+	triggerTitle?: string;
 	/** Imperative handle for toggling this picker from an Obsidian command/hotkey. */
 	hotkeyHandleRef?: React.MutableRefObject<ModelPickerHandle | null>;
 	/** Called instead of focusing the trigger button when a hotkey-opened picker closes. */
@@ -124,6 +126,7 @@ export function SearchableModelDropdown({
 	pinnedValue,
 	onTogglePin,
 	secondary,
+	triggerTitle,
 	hotkeyHandleRef,
 	onHotkeyClose,
 	getHotkeyHint,
@@ -254,7 +257,8 @@ export function SearchableModelDropdown({
 			if (value !== chipValue) {
 				onChange(value);
 			}
-			if (hasSecondary) {
+			const pickedItem = items.find((item) => item.value === value);
+			if (hasSecondary && !pickedItem?.noSecondaryStep) {
 				setQuery("");
 				setHighlighted(
 					pickedSecondaryValue ??
@@ -269,6 +273,7 @@ export function SearchableModelDropdown({
 		},
 		[
 			chipValue,
+			items,
 			onChange,
 			hasSecondary,
 			pickedSecondaryValue,
@@ -405,7 +410,12 @@ export function SearchableModelDropdown({
 					chipValue ??
 					items[0]?.value;
 				if (targetVal) {
-					selectPrimaryValue(targetVal);
+					const targetItem = items.find(
+						(item) => item.value === targetVal,
+					);
+					if (!targetItem?.noSecondaryStep) {
+						selectPrimaryValue(targetVal);
+					}
 				}
 				return;
 			}
@@ -545,11 +555,12 @@ export function SearchableModelDropdown({
 		}
 	} else {
 		isChipPinned = Boolean(pinnedValue && chipValue === pinnedValue);
+		const baseChipTitle = triggerTitle ?? title;
 		chipTitle = isChipPinned
-			? `${title} (pinned default)`
+			? `${baseChipTitle} (pinned default)`
 			: pinnedItemLabel
-				? `${title} (default: ${pinnedItemLabel})`
-				: title;
+				? `${baseChipTitle} (default: ${pinnedItemLabel})`
+				: baseChipTitle;
 	}
 	chipTitleRef.current = chipTitle;
 
@@ -564,7 +575,12 @@ export function SearchableModelDropdown({
 				if (targetVal) {
 					event.preventDefault();
 					event.stopPropagation();
-					selectPrimaryValue(targetVal);
+					const targetItem = items.find(
+						(item) => item.value === targetVal,
+					);
+					if (!targetItem?.noSecondaryStep) {
+						selectPrimaryValue(targetVal);
+					}
 				}
 				return;
 			}
@@ -593,6 +609,7 @@ export function SearchableModelDropdown({
 			hasSecondary,
 			query,
 			values,
+			items,
 			highlighted,
 			chipValue,
 			closeAndRestoreFocus,
@@ -751,6 +768,11 @@ export function SearchableModelDropdown({
 									row.item.value === activePinnedValue;
 								const rowOptionId = `${listId}-${row.item.value}`;
 
+								const rowAriaLabel =
+									!isSecondaryStep && row.item.hint
+										? `${row.item.label}, ${row.item.hint}${row.item.description ? `. ${row.item.description}` : ""}`
+										: undefined;
+
 								if (!activeOnTogglePin) {
 									return (
 										<button
@@ -760,6 +782,8 @@ export function SearchableModelDropdown({
 											type="button"
 											role="option"
 											aria-selected={selected}
+											aria-label={rowAriaLabel}
+											title={row.item.description}
 											className={[
 												"agent-client-model-search-option",
 												selected
@@ -784,6 +808,15 @@ export function SearchableModelDropdown({
 													query={activeQuery}
 												/>
 											</span>
+											{!isSecondaryStep &&
+												row.item.hint && (
+													<span
+														className="agent-client-model-search-hint"
+														aria-hidden="true"
+													>
+														{row.item.hint}
+													</span>
+												)}
 										</button>
 									);
 								}
@@ -817,6 +850,8 @@ export function SearchableModelDropdown({
 											aria-current={
 												selected ? "true" : undefined
 											}
+											aria-label={rowAriaLabel}
+											title={row.item.description}
 											className={[
 												"agent-client-model-search-option",
 												selected
@@ -847,12 +882,23 @@ export function SearchableModelDropdown({
 												/>
 											</span>
 											{!isSecondaryStep &&
-												hasSecondary && (
+											row.item.hint ? (
+												<span
+													className="agent-client-model-search-hint"
+													aria-hidden="true"
+												>
+													{row.item.hint}
+												</span>
+											) : (
+												!isSecondaryStep &&
+												hasSecondary &&
+												!row.item.noSecondaryStep && (
 													<LucideIconSpan
 														name="chevron-right"
 														className="agent-client-model-search-next-icon"
 													/>
-												)}
+												)
+											)}
 										</button>
 										<button
 											type="button"
