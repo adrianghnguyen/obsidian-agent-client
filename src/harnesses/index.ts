@@ -95,6 +95,10 @@ export type {
 	HarnessDefinition,
 	HarnessSessionAuthPolicy,
 	HarnessSessionOpenContext,
+	HarnessUpdateCheck,
+	HarnessUpdateCheckContext,
+	HarnessUpdateCheckKind,
+	HarnessUpdateNotification,
 } from "./shared/types";
 export type {
 	PresetAgentDefinition,

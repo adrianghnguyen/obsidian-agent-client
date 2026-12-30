@@ -1,4 +1,4 @@
-import type { ProcessError } from "../../types/errors";
+import type { OverlayVariant, ProcessError } from "../../types/errors";
 import type { PresetAgentDefinition } from "./preset-types";
 
 /** Optional vendor ACP extension registered at AcpClient init (future slot). */
@@ -74,6 +74,45 @@ export interface PackageUpdateRule {
 	readonly packageName: string;
 }
 
+export type HarnessUpdateCheckKind =
+	| "npm"
+	| "release-json"
+	| "install-script";
+
+export interface HarnessUpdateNotification {
+	/** Visual variant for the overlay */
+	variant: OverlayVariant;
+	/** Short notification title */
+	title: string;
+	/** Detailed notification message */
+	message: string;
+	/** Actionable suggestion (e.g., `agy update` or npm command) */
+	suggestion?: string;
+	/** Optional external link rendered as an actionable anchor (e.g. release notes). */
+	link?: { text: string; url: string };
+}
+
+export interface HarnessUpdateCheckContext {
+	readonly agentId: string;
+	readonly agentInfo?: { name?: string; version?: string };
+	readonly command?: string;
+	readonly args?: readonly string[];
+	readonly wslMode?: boolean;
+	readonly wslDistribution?: string;
+	readonly env?: Record<string, string>;
+}
+
+/** Strategy used by a harness to detect and report CLI/adapter updates. */
+export interface HarnessUpdateCheck {
+	readonly kind: HarnessUpdateCheckKind;
+	/** Update command shown in the banner (e.g. `agy update`). */
+	readonly installCommand: string;
+	/** Return a notification when an update is available, or null otherwise. */
+	readonly check: (
+		ctx: HarnessUpdateCheckContext,
+	) => Promise<HarnessUpdateNotification | null>;
+}
+
 export interface AgentNotice {
 	readonly id: string;
 	readonly message: string;
@@ -98,6 +137,8 @@ export interface HarnessDefinition {
 	) => ConnectionErrorCard | null;
 	/** Required: declares when pre-session ACP authenticate may run. */
 	readonly sessionAuthPolicy: HarnessSessionAuthPolicy;
+	/** Strategy for checking newer CLI/adapter releases. */
+	readonly updateCheck?: HarnessUpdateCheck;
 	readonly updateRules?: readonly PackageUpdateRule[];
 	readonly notices?: readonly AgentNotice[];
 	readonly docs?: HarnessDocsManifest;

@@ -1,16 +1,22 @@
 /**
  * Agent Update Checker
  *
- * Checks preset agent ACP adapters for:
- * 1. Package migration — deprecated packages that have been renamed
- * 2. Version updates — newer versions available on npm
+ * Checks preset agent ACP adapters and CLIs for:
+ * 1. Package migration — deprecated npm packages that have been renamed
+ * 2. Version updates — delegated to the harness registry's `updateCheck`
+ *    strategy (npm registry, Antigravity `releases.json`, Cursor install script),
+ *    falling back to `KNOWN_AGENT_PACKAGES` when called without an `agentId`.
  *
  * Pure functions (non-React). Uses Obsidian's requestUrl for network access.
  */
 
-import { requestUrl } from "obsidian";
 import * as semver from "semver";
-import type { OverlayVariant } from "../types/errors";
+import {
+	getHarnessById,
+	type HarnessUpdateCheckContext,
+	type HarnessUpdateNotification,
+} from "../harnesses";
+import { checkNpmPackageUpdate } from "../harnesses/shared/update-check";
 
 // ============================================================================
 // Types
@@ -18,23 +24,23 @@ import type { OverlayVariant } from "../types/errors";
 
 /**
  * Agent update notification to display in the UI.
- * Compatible with ErrorInfo shape (title/message/suggestion).
+ * Compatible with ErrorInfo shape (title/message/suggestion/link).
  */
-export interface AgentUpdateNotification {
-	/** Visual variant for the overlay */
-	variant: OverlayVariant;
-	/** Short notification title */
-	title: string;
-	/** Detailed notification message */
-	message: string;
-	/** Actionable suggestion (e.g., npm command) */
-	suggestion?: string;
-	/** Optional external link rendered as an actionable anchor (e.g. docs). */
-	link?: { text: string; url: string };
+export type AgentUpdateNotification = HarnessUpdateNotification;
+
+export interface AgentUpdateCheckInput {
+	name?: string;
+	version?: string;
+	agentId?: string;
+	command?: string;
+	args?: readonly string[];
+	wslMode?: boolean;
+	wslDistribution?: string;
+	env?: Record<string, string>;
 }
 
 // ============================================================================
-// Known Packages
+// Known Packages (fallback when caller omits agentId)
 // ============================================================================
 
 /**
@@ -102,68 +108,64 @@ const DEPRECATION_RULES: readonly DeprecationRule[] = [
 /**
  * Check if the agent needs a package migration or version update.
  *
- * Priority: migration notification > version update notification.
- * - Migration is checked locally (no network) based on agentInfo.name.
- * - Version update queries the npm registry.
+ * Priority: migration notification > harness `updateCheck` > npm name fallback.
  *
  * @returns AgentUpdateNotification if action needed, null otherwise.
  */
-export async function checkAgentUpdate(agentInfo: {
-	name: string;
-	version?: string;
-}): Promise<AgentUpdateNotification | null> {
+export async function checkAgentUpdate(
+	input: AgentUpdateCheckInput,
+): Promise<AgentUpdateNotification | null> {
 	// 1. Check for deprecated package (migration takes priority)
-	const rule = DEPRECATION_RULES.find((r) => r.name === agentInfo.name);
-	if (rule && isDeprecatedVersion(agentInfo.version, rule.onlyBelow)) {
-		return {
-			variant: "info",
-			title: "Package Migration Required",
-			message: `"${rule.oldPackage}" has been renamed to "${rule.replacement}".\nRun the following in your terminal:`,
-			suggestion: `npm uninstall -g ${rule.oldPackage} && npm install -g ${rule.replacement}`,
-		};
+	if (input.name) {
+		const rule = DEPRECATION_RULES.find((r) => r.name === input.name);
+		if (rule && isDeprecatedVersion(input.version, rule.onlyBelow)) {
+			return {
+				variant: "info",
+				title: "Package Migration Required",
+				message: `"${rule.oldPackage}" has been renamed to "${rule.replacement}".\nRun the following in your terminal:`,
+				suggestion: `npm uninstall -g ${rule.oldPackage} && npm install -g ${rule.replacement}`,
+			};
+		}
 	}
 
-	// 2. Check for version update (known packages only)
-	const npmPackage = KNOWN_AGENT_PACKAGES[agentInfo.name];
-	if (!npmPackage || !agentInfo.version) {
+	// 2. Delegate to the registered harness updateCheck strategy when agentId is known
+	if (input.agentId) {
+		const harness = getHarnessById(input.agentId);
+		if (harness?.updateCheck) {
+			const ctx: HarnessUpdateCheckContext = {
+				agentId: input.agentId,
+				agentInfo: {
+					name: input.name,
+					version: input.version,
+				},
+				command: input.command,
+				args: input.args,
+				wslMode: input.wslMode,
+				wslDistribution: input.wslDistribution,
+				env: input.env,
+			};
+			try {
+				return await harness.updateCheck.check(ctx);
+			} catch {
+				return null;
+			}
+		}
+	}
+
+	// 3. Fallback for callers without agentId (known npm packages by agentInfo.name)
+	const npmPackage = input.name
+		? KNOWN_AGENT_PACKAGES[input.name]
+		: undefined;
+	if (!npmPackage || !input.version) {
 		return null;
 	}
 
-	try {
-		const latestVersion = await fetchLatestVersion(npmPackage);
-		if (
-			latestVersion &&
-			semver.valid(agentInfo.version) &&
-			semver.gt(latestVersion, agentInfo.version)
-		) {
-			return {
-				variant: "info",
-				title: "Agent Update Available",
-				message: `${npmPackage}: ${agentInfo.version} → ${latestVersion}.\nRun the following in your terminal:`,
-				suggestion: `npm install -g ${npmPackage}@latest`,
-			};
-		}
-	} catch {
-		// Silently ignore network errors — update check is best-effort
-	}
-
-	return null;
+	return checkNpmPackageUpdate(npmPackage, input.version);
 }
 
 // ============================================================================
 // Internal
 // ============================================================================
-
-/**
- * Fetch the latest version of an npm package from the registry.
- */
-async function fetchLatestVersion(packageName: string): Promise<string | null> {
-	const response = await requestUrl({
-		url: `https://registry.npmjs.org/${packageName}/latest`,
-	});
-	const data = response.json as { version?: string };
-	return data.version ? (semver.clean(data.version) ?? null) : null;
-}
 
 /**
  * Whether a reported version falls under a rule's `onlyBelow` boundary.

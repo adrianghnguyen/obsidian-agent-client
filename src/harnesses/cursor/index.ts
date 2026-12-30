@@ -1,3 +1,4 @@
+import { Platform } from "obsidian";
 import type { ProcessError } from "../../types/errors";
 import { defineHarness } from "../shared/define-harness";
 import type {
@@ -6,17 +7,19 @@ import type {
 	HealthContext,
 	HealthReport,
 } from "../shared/types";
+import { checkCursorCliUpdate, parseCursorVersion } from "../shared/update-check";
 import {
 	enrichCursorProcessError,
 	resolveCursorEndpoint,
 } from "./connection-errors";
-import { checkCursorCliHealth } from "./health";
+import { checkCursorCliHealth, getCursorCliVersion } from "./health";
 import { CURSOR_PRESET_ID, cursorPreset } from "./preset";
 import { cursorSessionAuthPolicy } from "./session-auth";
 
 export { CURSOR_PRESET_ID, CURSOR_SESSION_AUTH_METHOD, cursorPreset } from "./preset";
 export {
 	checkCursorCliHealth,
+	getCursorCliVersion,
 	hasCursorApiKey,
 	isCursorCliSignedIn,
 	isCursorStatusAuthenticated,
@@ -74,5 +77,27 @@ export const cursorHarness = defineHarness(cursorPreset, {
 	healthCheck,
 	mapConnectionError,
 	sessionAuthPolicy: cursorSessionAuthPolicy,
+	updateCheck: {
+		kind: "install-script",
+		installCommand: "agent update",
+		check: (ctx) =>
+			checkCursorCliUpdate(
+				ctx,
+				async (probeCtx) => {
+					const raw = await getCursorCliVersion({
+						command: probeCtx.command ?? "agent",
+						args:
+							probeCtx.args && probeCtx.args.length > 0
+								? [...probeCtx.args]
+								: ["acp"],
+						wslMode: probeCtx.wslMode ?? false,
+						wslDistribution: probeCtx.wslDistribution,
+						env: probeCtx.env,
+					});
+					return raw ? parseCursorVersion(raw) : null;
+				},
+				Platform.isWin && !ctx.wslMode,
+			),
+	},
 	docs: { page: "cursor" },
 });
