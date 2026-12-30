@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	computeStreamDownwardsSpacerHeight,
 	findLastUserDisplayIndex,
+	STREAM_DOWNWARDS_MAX_SPACER_PX,
 	STREAM_DOWNWARDS_TOP_INSET_PX,
 } from "../src/services/stream-downwards";
 import type { DisplayListItem } from "../src/services/trace-turn";
@@ -133,5 +134,17 @@ describe("computeStreamDownwardsSpacerHeight", () => {
 		});
 		// activeTurnHeight from anchorStart = 920 - 800 = 120; 500 - 120 - 12 = 368
 		expect(height).toBe(500 - 120 - STREAM_DOWNWARDS_TOP_INSET_PX);
+	});
+
+	it("caps the trailing spacer when maxSpacerPx is provided", () => {
+		const height = computeStreamDownwardsSpacerHeight({
+			enabled: true,
+			clientHeight: 800,
+			lastUserStart: 400,
+			totalContentHeight: 480,
+			loadingIndicatorHeight: 36,
+			maxSpacerPx: STREAM_DOWNWARDS_MAX_SPACER_PX,
+		});
+		expect(height).toBe(STREAM_DOWNWARDS_MAX_SPACER_PX);
 	});
 });
