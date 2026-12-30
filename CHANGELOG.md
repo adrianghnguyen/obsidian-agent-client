@@ -4,6 +4,15 @@ High-level overview of user-facing changes on this fork. Keep entries short — 
 
 ## [Unreleased]
 
+## 0.41.6-beta.3
+
+Hide the previous user prompt cleanly above the viewport edge once reply text begins streaming (keeping the `96px` cap during waiting), and stop the `Jump to top` chip from overlapping a reply already aligned at the top edge.
+
+### Fixed
+
+- **Streaming reply top alignment** — Lifted the `96px` spacer cap once reply text starts streaming (`latestItemIndex > lastUserIndex`) and aligned the reply jump to `0px` top inset so the preceding user prompt does not peek in above the reply. The spacer still caps at `96px` while waiting and collapses to `0px` when the turn finishes.
+- **Spurious `Jump to top` chip** — Added `.agent-client-virtual-list-inner`'s `offsetTop` (`16px` container top padding) to `updateJumpToTop` metrics so `Jump to top` no longer appears over a reply that is already flush at the top edge.
+
 ## 0.41.6-beta.2
 
 Cap the mid-stream spacer under the loading indicator at `96px` while a reply is actively streaming so short waiting/streaming turns keep prior context visible instead of showing a full-viewport gap.
