@@ -4,6 +4,14 @@ High-level overview of user-facing changes on this fork. Keep entries short — 
 
 ## [Unreleased]
 
+## 0.41.6-beta.2
+
+Cap the mid-stream spacer under the loading indicator at `96px` while a reply is actively streaming so short waiting/streaming turns keep prior context visible instead of showing a full-viewport gap.
+
+### Changed
+
+- **Mid-stream spacer cap** — Capped `.agent-client-stream-spacer` at `96px` (`STREAM_DOWNWARDS_MAX_SPACER_PX`) while `isSending` is true; it still collapses to `0px` when the turn finishes or when no user prompt exists yet.
+
 ## 0.41.6-beta.1
 
 Show spinning working icons whenever subagents or tools are still running or awaiting results, center empty chats, and stop adding blank bottom spacer gaps when there is no prompt yet or a turn has finished.
