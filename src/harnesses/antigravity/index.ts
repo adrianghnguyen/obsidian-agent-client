@@ -6,6 +6,7 @@ import type {
 	HealthContext,
 	HealthReport,
 } from "../shared/types";
+import { checkAntigravityCliUpdate } from "../shared/update-check";
 import {
 	mapAntigravityProcessError,
 	resolveAntigravityEndpoint,
@@ -108,5 +109,10 @@ export const antigravityHarness = defineHarness(antigravityPreset, {
 	healthCheck,
 	mapConnectionError,
 	sessionAuthPolicy: antigravitySessionAuthPolicy,
+	updateCheck: {
+		kind: "release-json",
+		installCommand: "agy update",
+		check: (ctx) => checkAntigravityCliUpdate(ctx),
+	},
 	docs: { page: "antigravity" },
 });

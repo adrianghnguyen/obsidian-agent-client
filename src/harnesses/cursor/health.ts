@@ -362,6 +362,39 @@ export function hasCursorApiKey(
 	);
 }
 
+/** Probe the installed Cursor CLI version via `<command> --version`. */
+export async function getCursorCliVersion(
+	options: CursorCliSignInProbeOptions,
+): Promise<string | null> {
+	const command = options.command.trim() || "agent";
+	const probeOptions: CursorCliHealthOptions = {
+		command,
+		args:
+			options.args && options.args.length > 0
+				? [...options.args]
+				: ["acp"],
+		wslMode: options.wslMode ?? false,
+		wslDistribution: options.wslDistribution,
+		env: options.env ?? {},
+	};
+
+	const resolved =
+		Platform.isWin && probeOptions.wslMode
+			? await resolveCommandPathInWsl(
+					command,
+					probeOptions.wslDistribution,
+				)
+			: await resolveCommandPath(command);
+
+	if (!resolved) {
+		return null;
+	}
+
+	const versionProbe = await runProbe(resolved, ["--version"], probeOptions);
+	const versionLine = versionProbe.stdout.split("\n")[0]?.trim() ?? "";
+	return versionProbe.code === 0 && versionLine ? versionLine : null;
+}
+
 function finalize(checks: CursorCliHealthCheck[]): CursorCliHealthResult {
 	const failed = checks.filter((c) => !c.ok);
 	if (failed.length === 0) {

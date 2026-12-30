@@ -6,10 +6,17 @@
  * null through checkAgentUpdate's catch — deterministically, offline.
  */
 
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
+import * as obsidian from "obsidian";
 import { checkAgentUpdate } from "../src/services/update-checker";
+import { resetHarnessUpdateCheckCaches } from "../src/harnesses/shared/update-check";
 
 describe("checkAgentUpdate — package migration rules", () => {
+	beforeEach(() => {
+		resetHarnessUpdateCheckCaches();
+		vi.restoreAllMocks();
+	});
+
 	it("flags the renamed Claude adapter at any version", async () => {
 		const result = await checkAgentUpdate({
 			name: "@zed-industries/claude-code-acp",
@@ -49,5 +56,74 @@ describe("checkAgentUpdate — package migration rules", () => {
 		expect(
 			await checkAgentUpdate({ name: "some-agent", version: "1.0.0" }),
 		).toBeNull();
+	});
+});
+
+describe("checkAgentUpdate — harness dispatch and caching", () => {
+	beforeEach(() => {
+		resetHarnessUpdateCheckCaches();
+		vi.restoreAllMocks();
+	});
+
+	it("checks Antigravity updates via releases.json and caches the response", async () => {
+		const spy = vi.spyOn(obsidian, "requestUrl").mockResolvedValue({
+			json: {
+				latest: {
+					cli: {
+						version: "1.6.6",
+						url: "/docs/changelog/?tab=cli#rel-cli-1.6.6",
+					},
+				},
+			},
+			text: "",
+		} as never);
+
+		const older = await checkAgentUpdate({
+			agentId: "antigravity",
+			name: "Antigravity ACP Server",
+			version: "1.5.8",
+		});
+		expect(older?.title).toBe("Agent Update Available");
+		expect(older?.message).toContain("1.5.8 → 1.6.6");
+		expect(older?.suggestion).toBe("agy update");
+		expect(older?.link).toEqual({
+			text: "Release notes",
+			url: "https://antigravity.google/docs/changelog/?tab=cli#rel-cli-1.6.6",
+		});
+
+		const current = await checkAgentUpdate({
+			agentId: "antigravity",
+			name: "Antigravity ACP Server",
+			version: "1.6.6",
+		});
+		expect(current).toBeNull();
+		expect(spy).toHaveBeenCalledTimes(1);
+	});
+
+	it("does not cache Antigravity network failures", async () => {
+		const spy = vi
+			.spyOn(obsidian, "requestUrl")
+			.mockRejectedValueOnce(new Error("offline"))
+			.mockResolvedValueOnce({
+				json: { latest: { cli: { version: "1.6.6" } } },
+				text: "",
+			} as never);
+
+		expect(
+			await checkAgentUpdate({
+				agentId: "antigravity",
+				name: "Antigravity ACP Server",
+				version: "1.5.8",
+			}),
+		).toBeNull();
+
+		const retry = await checkAgentUpdate({
+			agentId: "antigravity",
+			name: "Antigravity ACP Server",
+			version: "1.5.8",
+		});
+		expect(retry?.title).toBe("Agent Update Available");
+		expect(retry?.suggestion).toBe("agy update");
+		expect(spy).toHaveBeenCalledTimes(2);
 	});
 });
