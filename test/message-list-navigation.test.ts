@@ -229,6 +229,10 @@ describe("MessageList stream downwards & turn navigation", () => {
 
 		expect(scrollToIndex).toHaveBeenCalledWith(3, { align: "start" });
 
+		// Once the reply arrives while streaming, spacer lifts the 96px cap so
+		// the preceding user prompt can scroll completely off the top edge.
+		expect(Number.parseInt(spacer.style.height, 10)).toBeGreaterThan(96);
+
 		scrollToIndex.mockClear();
 
 		// Additional streaming chunks on the same message — should NOT re-jump
