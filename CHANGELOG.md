@@ -4,6 +4,19 @@ High-level overview of user-facing changes on this fork. Keep entries short — 
 
 ## [Unreleased]
 
+## 0.41.6
+
+Show spinning working icons whenever subagents or tools are still running or awaiting results, center empty chats, cap mid-stream spacer gaps while waiting, and align streaming replies cleanly at the top without prompt peek or spurious `Jump to top` overlays.
+
+### Fixed
+
+- **Active tool and subagent working spinners** — In-progress and pending tool calls (including subagents) now display a spinning loader icon in Full, Compact, and Hidden views (even when decorative icons are turned off), using clear blue active contrast on light themes and honoring reduced-motion settings.
+- **Hidden mode while awaiting dispatched subagents** — Keeps the turn buffer active with a spinning icon and `"Awaiting subagent results…"` while a turn with a dispatched subagent is still open, including when interim text streams before the turn ends.
+- **Tab and status-bar busy state for post-turn subagents** — Keeps session tabs and the status bar showing a working spinner (and defers unread/completion notification) when a live subagent stays active after a reply finishes, without mixing a blue unread glow onto a spinning icon.
+- **Cancelled in-flight tool calls** — Marks cancelled active tool calls in the latest turn as `"Cancelled"` (instead of leaving them spinning forever or labeling them `"Not run"` / `"Failed"`).
+- **Empty-chat and mid-conversation dead space** — Vertically centers the empty-state prompt in both floating and sidebar chats, disables the bottom stream-downwards spacer whenever no user prompt exists yet, caps the spacer at `96px` while waiting before a reply begins, and collapses it to `0px` once a turn finishes.
+- **Streaming reply top alignment & `Jump to top` offset** — Lifts the `96px` cap once reply text begins streaming and aligns the reply jump to `0px` top inset so the preceding user prompt does not peek above the reply, and includes the scroll container's `16px` top padding in `updateJumpToTop` metrics so `Jump to top` does not overlap a reply already flush at the top edge.
+
 ## 0.41.4
 
 Toolbar hotkey popover tooltips, wider active-note attached pill, and clickable vault files in conversation.
