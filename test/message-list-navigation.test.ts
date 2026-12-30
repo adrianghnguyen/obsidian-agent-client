@@ -198,6 +198,7 @@ describe("MessageList stream downwards & turn navigation", () => {
 			".agent-client-stream-spacer",
 		) as HTMLElement;
 		expect(Number.parseInt(spacer.style.height, 10)).toBeGreaterThan(0);
+		expect(Number.parseInt(spacer.style.height, 10)).toBeLessThanOrEqual(96);
 
 		scrollToIndex.mockClear();
 
