@@ -4,6 +4,16 @@ High-level overview of user-facing changes on this fork. Keep entries short — 
 
 ## [Unreleased]
 
+## 0.42.0
+
+In-chat update notifications for Antigravity CLI and Cursor CLI, backed by a harness registry contract test.
+
+### Added
+
+- **Antigravity CLI update notifications** — Checks `antigravity.google/api/releases.json` when connecting to Antigravity and displays the in-chat update banner with `agy update` and a release notes link when a newer CLI version is available.
+- **Cursor CLI update notifications** — Probes the installed Cursor CLI version (`agent --version`) and checks Cursor's published release version using non-browser headers, displaying the in-chat update banner with `agent update` even when Cursor omits `agentInfo` during ACP init.
+- **Harness update-check contract test** — Ensures every registered harness declares a valid update check strategy (npm, release JSON, or install script).
+
 ## 0.41.6
 
 Show spinning working icons whenever subagents or tools are still running or awaiting results, center empty chats, cap mid-stream spacer gaps while waiting, and align streaming replies cleanly at the top without prompt peek or spurious `Jump to top` overlays.
