@@ -1010,6 +1010,20 @@ If your plugin does not need CSS, delete this file.
 	height: 14px;
 }
 
+.agent-client-message-tool-call-status-icon.agent-client-status-in_progress svg,
+.agent-client-message-tool-call-status-icon.agent-client-status-pending svg {
+	color: var(--color-blue, var(--text-accent));
+	animation: agent-client-spin 1.5s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.agent-client-message-tool-call-status-icon.agent-client-status-in_progress svg,
+	.agent-client-message-tool-call-status-icon.agent-client-status-pending svg,
+	.agent-client-hidden-trace-active .agent-client-noisy-tool-group-icon svg {
+		animation: none;
+	}
+}
+
 .agent-client-message-tool-call-status-icon.agent-client-status-failed svg {
 	color: var(--color-red);
 }
@@ -1101,6 +1115,7 @@ button.agent-client-message-tool-call-location.is-clickable:hover {
 }
 
 .agent-client-hidden-trace-active .agent-client-noisy-tool-group-icon svg {
+	color: var(--color-blue, var(--text-accent));
 	animation: agent-client-spin 1.5s linear infinite;
 }
 
@@ -1166,8 +1181,13 @@ button.agent-client-message-tool-call-location.is-clickable:hover {
 }
 
 .agent-client-message-tool-call-badge-active {
-	border: 1px solid
-		color-mix(in srgb, var(--interactive-accent) 50%, var(--text-normal));
+	border: 1px solid var(--color-blue, var(--text-accent));
+	background-color: color-mix(
+		in srgb,
+		var(--color-blue, var(--text-accent)) 14%,
+		var(--background-primary)
+	);
+	color: var(--color-blue, var(--text-accent));
 	font-weight: 600;
 }
 
@@ -2179,10 +2199,16 @@ button.agent-client-message-tool-call-location.is-clickable:hover {
 }
 
 /* Empty state */
+.agent-client-chat-view-messages-empty {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
 .agent-client-chat-empty-state {
 	color: var(--text-muted);
 	text-align: center;
-	margin-top: 20px;
+	padding: 0 16px;
 }
 
 /* Input area */
@@ -4956,15 +4982,15 @@ body.agent-client-placement-dragging-floating .agent-client-floating-view-root {
 /* Soft-blue icon and number while sessions have an unread (finished but not
    yet read) turn. The robot icon also gets a soft glow so the state reads at
    a glance even before the count is parsed. */
-.agent-client-floating-status-bar.is-unread,
-.agent-client-floating-status-bar.is-unread
+.agent-client-floating-status-bar.is-unread:not(.is-working),
+.agent-client-floating-status-bar.is-unread:not(.is-working)
 	.agent-client-floating-status-bar-icon,
-.agent-client-floating-status-bar.is-unread
+.agent-client-floating-status-bar.is-unread:not(.is-working)
 	.agent-client-floating-status-bar-count {
 	color: var(--color-blue, var(--text-accent));
 }
 
-.agent-client-floating-status-bar.is-unread
+.agent-client-floating-status-bar.is-unread:not(.is-working)
 	.agent-client-floating-status-bar-icon
 	svg {
 	filter: drop-shadow(

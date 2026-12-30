@@ -416,4 +416,79 @@ describe("MessageList stream downwards & turn navigation", () => {
 		expect(scrollToIndex).toHaveBeenCalledWith(0, { align: "start" });
 		expect(getOffsetForIndex).not.toHaveBeenCalled();
 	});
+
+	it("centers the empty state and disables the stream spacer when there is no user prompt or turn is idle", () => {
+		const { rerender } = renderMessages([], {
+			streamResponsesDownwards: true,
+		});
+		const emptyScroller = document.querySelector(
+			".agent-client-chat-view-messages",
+		);
+		expect(
+			emptyScroller?.classList.contains(
+				"agent-client-chat-view-messages-empty",
+			),
+		).toBe(true);
+
+		// Assistant-only message with no user prompt yet -> spacer must be 0
+		rerender(
+			React.createElement(MessageList, {
+				messages: [assistantMessage("a-only", "System notice")],
+				isSending: true,
+				isSessionReady: true,
+				isRestoringSession: false,
+				agentLabel: "Agent",
+				sessionState: "ready",
+				bootStartedAtMs: 0,
+				plugin: {},
+				view,
+				traceVerbosity: "full",
+				toolCallFailureAnalysis: "lenient",
+				showLinkedNotesOnAssistantMessages: true,
+				streamResponsesDownwards: true,
+				hasActivePermission: false,
+			} as never),
+		);
+		const scroller = document.querySelector(
+			".agent-client-chat-view-messages",
+		) as HTMLElement;
+		Object.defineProperty(scroller, "clientHeight", {
+			configurable: true,
+			value: 500,
+		});
+		act(() => {
+			scroller.dispatchEvent(new Event("scroll"));
+		});
+		const spacerNoPrompt = document.querySelector(
+			".agent-client-stream-spacer",
+		) as HTMLElement;
+		expect(spacerNoPrompt.style.height).toBe("0px");
+
+		// Finished turn with user prompt (isSending: false) -> spacer collapses to 0
+		rerender(
+			React.createElement(MessageList, {
+				messages: [
+					userMessage("u1", "Short prompt"),
+					assistantMessage("a1", "Short reply"),
+				],
+				isSending: false,
+				isSessionReady: true,
+				isRestoringSession: false,
+				agentLabel: "Agent",
+				sessionState: "ready",
+				bootStartedAtMs: 0,
+				plugin: {},
+				view,
+				traceVerbosity: "full",
+				toolCallFailureAnalysis: "lenient",
+				showLinkedNotesOnAssistantMessages: true,
+				streamResponsesDownwards: true,
+				hasActivePermission: false,
+			} as never),
+		);
+		const spacerIdle = document.querySelector(
+			".agent-client-stream-spacer",
+		) as HTMLElement;
+		expect(spacerIdle.style.height).toBe("0px");
+	});
 });

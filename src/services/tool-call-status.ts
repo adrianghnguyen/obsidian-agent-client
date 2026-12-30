@@ -85,6 +85,16 @@ export function isUnexplainedFailure(
 	return true;
 }
 
+/** True when a tool call was cancelled by the user or permission request. */
+export function isCancelledToolCall(
+	call: Pick<ToolCallMessageContent, "permissionRequest" | "rawOutput">,
+): boolean {
+	return (
+		call.permissionRequest?.isCancelled === true ||
+		(isRawInputRecord(call.rawOutput) && call.rawOutput.cancelled === true)
+	);
+}
+
 /**
  * Classify a failed tool call for display.
  *
@@ -100,7 +110,7 @@ export function classifyToolCallFailure(
 	>,
 ): ToolCallFailureReason {
 	if (call.status !== "failed") return "unknown";
-	if (call.permissionRequest?.isCancelled === true) return "unknown";
+	if (isCancelledToolCall(call)) return "unknown";
 	if ((call.content?.length ?? 0) > 0) return "explained";
 	if (hasToolErrorField(call.rawOutput)) return "explained";
 	const text = readToolRawOutputText(call.rawOutput);
@@ -144,8 +154,10 @@ export function findToolFailureReason(
 	const classification = classifyToolCallFailure(call);
 	const text = readToolRawOutputText(call.rawOutput);
 
-	if (call.permissionRequest?.isCancelled === true) {
-		return "Request was cancelled.";
+	if (isCancelledToolCall(call)) {
+		return call.permissionRequest?.isCancelled === true
+			? "Request was cancelled."
+			: "Cancelled before it finished.";
 	}
 	if (classification === "explained") {
 		if (text !== null) return text;
@@ -189,7 +201,8 @@ export function countFailedToolCalls(
 		if (call.status !== "failed") continue;
 		if (
 			!options.includeUnexplained &&
-			classifyToolCallFailure(call) === "aborted"
+			(isCancelledToolCall(call) ||
+				classifyToolCallFailure(call) === "aborted")
 		) {
 			continue;
 		}
@@ -201,7 +214,7 @@ export function countFailedToolCalls(
 /** ACP statuses a user may see. Kept here so the label and icon agree. */
 export type ToolCallStatus = ToolCallMessageContent["status"];
 
-/** Icon name for a failed call under the configured analysis level. */
+/** Icon name for a tool call status under the configured analysis level. */
 export function toolCallStatusIcon(
 	status: ToolCallStatus,
 	call: Pick<
@@ -210,7 +223,11 @@ export function toolCallStatusIcon(
 	>,
 	analysis: ToolCallFailureAnalysis,
 ): string {
+	if (status === "in_progress" || status === "pending") return "loader";
 	if (status !== "failed") return "ellipsis";
+	if (isCancelledToolCall(call) && analysis !== "strict") {
+		return "slash";
+	}
 	const classification = classifyToolCallFailure({ ...call, status });
 	if (classification === "aborted" && analysis !== "strict") {
 		return "slash";
@@ -218,7 +235,7 @@ export function toolCallStatusIcon(
 	return "x";
 }
 
-/** Milder status wording so an aborted call is not labelled "failed". */
+/** Milder status wording so an aborted/cancelled call is not labelled "failed". */
 export function toolCallStatusLabel(
 	status: ToolCallStatus,
 	call: Pick<
@@ -233,6 +250,9 @@ export function toolCallStatusLabel(
 			: status === "in_progress"
 				? "Running"
 				: "Pending";
+	}
+	if (isCancelledToolCall(call) && analysis !== "strict") {
+		return "Cancelled";
 	}
 	const classification = classifyToolCallFailure({ ...call, status });
 	if (classification === "aborted" && analysis !== "strict") {

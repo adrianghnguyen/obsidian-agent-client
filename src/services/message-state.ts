@@ -803,6 +803,60 @@ export function selectOption(
 }
 
 /**
+ * Mark any still-pending/in-progress tool calls (and nested calls) in the
+ * latest assistant turn as aborted so cancelled turns stop showing spinners.
+ * Returns the original array reference when nothing needed updating.
+ */
+export function abortInFlightToolCallsInLatestTurn(
+	messages: ChatMessage[],
+): ChatMessage[] {
+	let changed = false;
+	const abortCall = (
+		call: ToolCallMessageContent,
+	): ToolCallMessageContent => {
+		let nestedChanged = false;
+		const nextNested = call.nestedCalls?.map((child) => {
+			const updated = abortCall(child);
+			if (updated !== child) nestedChanged = true;
+			return updated;
+		});
+		const inFlight =
+			call.status === "in_progress" || call.status === "pending";
+		if (!inFlight && !nestedChanged) return call;
+		changed = true;
+		return {
+			...call,
+			status: inFlight ? "failed" : call.status,
+			rawOutput: inFlight
+				? {
+						...(call.rawOutput ?? {}),
+						cancelled: true,
+						message: "Tool call was cancelled before it finished.",
+					}
+				: call.rawOutput,
+			nestedCalls: nestedChanged ? nextNested : call.nestedCalls,
+		};
+	};
+
+	const next = [...messages];
+	for (let i = next.length - 1; i >= 0; i--) {
+		const msg = next[i];
+		if (msg.role === "user") break;
+		let msgChanged = false;
+		const content = msg.content.map((block) => {
+			if (block.type !== "tool_call") return block;
+			const updated = abortCall(block);
+			if (updated !== block) msgChanged = true;
+			return updated;
+		});
+		if (msgChanged) {
+			next[i] = { ...msg, content };
+		}
+	}
+	return changed ? next : messages;
+}
+
+/**
  * Attach measured prompt duration to the last assistant message in the transcript.
  * No-op when there is no assistant message (e.g. empty agent response).
  */

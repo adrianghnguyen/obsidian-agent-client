@@ -59,6 +59,7 @@ export interface UseAgentReturn {
 	// Message state
 	messages: ChatMessage[];
 	isSending: boolean;
+	hasActiveSubagent: boolean;
 	lastUserMessage: string | null;
 
 	// Combined error
@@ -226,6 +227,7 @@ export function useAgent(
 			// Message state
 			messages: agentMessages.messages,
 			isSending: agentMessages.isSending,
+			hasActiveSubagent: agentMessages.hasActiveSubagent,
 			lastUserMessage: agentMessages.lastUserMessage,
 
 			// Combined error
@@ -270,6 +272,7 @@ export function useAgent(
 			agentSession.isReady,
 			agentMessages.messages,
 			agentMessages.isSending,
+			agentMessages.hasActiveSubagent,
 			agentMessages.lastUserMessage,
 			errorInfo,
 			agentSession.createSession,

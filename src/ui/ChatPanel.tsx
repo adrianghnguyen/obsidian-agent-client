@@ -27,6 +27,7 @@ import {
 	computeSessionTitle,
 	getDefaultAgentId,
 } from "../services/session-helpers";
+import { hasActiveSubagentInLatestTurn } from "../services/tool-call-display";
 import { planHistoryRestore } from "../services/session-history-restore";
 import {
 	forkSessionTitle,
@@ -1603,9 +1604,16 @@ export const ChatPanel = React.memo(function ChatPanel({
 		sentThisSessionRef.current = false;
 	}, [session.sessionId, reuseLiveClient, adoptedPlacement]);
 
+	const pendingCompletionNotifyRef = useRef(false);
+
 	useEffect(() => {
 		const wasSending = prevIsSendingRef.current;
 		prevIsSendingRef.current = isSending;
+
+		if (isSending) {
+			pendingCompletionNotifyRef.current = false;
+			return;
+		}
 
 		// Save when turn ends (isSending: true -> false) and has messages
 		if (
@@ -1621,24 +1629,33 @@ export const ChatPanel = React.memo(function ChatPanel({
 				`[ChatPanel] Session messages saved: ${session.sessionId}`,
 			);
 
-			// System notification on response completion
-			if (
-				settings.enableSystemNotifications &&
-				!activeDocument.hasFocus()
-			) {
-				new Notification("Agent Client", {
-					body: `${activeAgentLabel} has completed the response.`,
-				});
-			}
+			// System notification on response completion (defer while a live
+			// subagent in this turn is still running).
+			const subagentStillActive =
+				hasActiveSubagentRef.current ||
+				hasActiveSubagentInLatestTurn(messages);
+			if (subagentStillActive) {
+				pendingCompletionNotifyRef.current = true;
+			} else {
+				if (
+					settings.enableSystemNotifications &&
+					!activeDocument.hasFocus()
+				) {
+					new Notification("Agent Client", {
+						body: `${activeAgentLabel} has completed the response.`,
+					});
+				}
 
-			// Mark the finished turn unread unless this view is already the
-			// active chat in an OS-focused window. Focusing the view (or
-			// opening it) clears the flag again.
-			const registry = plugin.viewRegistry;
-			const isActiveAndForeground =
-				registry.getFocusedId() === viewId && activeDocument.hasFocus();
-			if (!isActiveAndForeground) {
-				registry.markUnread(viewId);
+				// Mark the finished turn unread unless this view is already the
+				// active chat in an OS-focused window. Focusing the view (or
+				// opening it) clears the flag again.
+				const registry = plugin.viewRegistry;
+				const isActiveAndForeground =
+					registry.getFocusedId() === viewId &&
+					activeDocument.hasFocus();
+				if (!isActiveAndForeground) {
+					registry.markUnread(viewId);
+				}
 			}
 		}
 	}, [
@@ -1651,6 +1668,41 @@ export const ChatPanel = React.memo(function ChatPanel({
 		plugin.viewRegistry,
 		viewId,
 		logger,
+	]);
+
+	// Flush deferred turn-completion notification / unread mark once a live
+	// post-end_turn subagent finishes.
+	useEffect(() => {
+		if (
+			!pendingCompletionNotifyRef.current ||
+			isSending ||
+			agent.hasActiveSubagent
+		) {
+			return;
+		}
+		pendingCompletionNotifyRef.current = false;
+		if (!session.sessionId || messages.length === 0) return;
+
+		if (settings.enableSystemNotifications && !activeDocument.hasFocus()) {
+			new Notification("Agent Client", {
+				body: `${activeAgentLabel} has completed the response.`,
+			});
+		}
+		const registry = plugin.viewRegistry;
+		const isActiveAndForeground =
+			registry.getFocusedId() === viewId && activeDocument.hasFocus();
+		if (!isActiveAndForeground) {
+			registry.markUnread(viewId);
+		}
+	}, [
+		agent.hasActiveSubagent,
+		isSending,
+		session.sessionId,
+		messages.length,
+		settings.enableSystemNotifications,
+		activeAgentLabel,
+		plugin.viewRegistry,
+		viewId,
 	]);
 
 	// Some agents (e.g. OpenCode) emit trailing message chunks *after* end_turn,
@@ -1689,6 +1741,7 @@ export const ChatPanel = React.memo(function ChatPanel({
 		session.state,
 		session.sessionId,
 		isSending,
+		agent.hasActiveSubagent,
 		agent.hasActivePermission,
 		agent.hasActiveElicitation,
 		sessionHistory.loading,
@@ -2134,6 +2187,7 @@ export const ChatPanel = React.memo(function ChatPanel({
 	const sessionIdRef = useRef(session.sessionId);
 	const hasActivePermissionRef = useRef(agent.hasActivePermission);
 	const hasActiveElicitationRef = useRef(agent.hasActiveElicitation);
+	const hasActiveSubagentRef = useRef(agent.hasActiveSubagent);
 	const sessionHistoryLoadingRef = useRef(sessionHistory.loading);
 	const handleOpenHistoryRef = useRef(handleOpenHistory);
 	inputValueRef.current = inputValue;
@@ -2143,6 +2197,7 @@ export const ChatPanel = React.memo(function ChatPanel({
 	sessionIdRef.current = session.sessionId;
 	hasActivePermissionRef.current = agent.hasActivePermission;
 	hasActiveElicitationRef.current = agent.hasActiveElicitation;
+	hasActiveSubagentRef.current = agent.hasActiveSubagent;
 	sessionHistoryLoadingRef.current = sessionHistory.loading;
 	handleOpenHistoryRef.current = handleOpenHistory;
 
@@ -2158,7 +2213,11 @@ export const ChatPanel = React.memo(function ChatPanel({
 					hasActiveElicitationRef.current
 				)
 					return "permission";
-				if (isSendingRef.current || sessionHistoryLoadingRef.current)
+				if (
+					isSendingRef.current ||
+					hasActiveSubagentRef.current ||
+					sessionHistoryLoadingRef.current
+				)
 					return "busy";
 				if (state === "ready") return "ready";
 				return "busy";
@@ -2167,6 +2226,7 @@ export const ChatPanel = React.memo(function ChatPanel({
 				sessionStateRef.current === "ready" &&
 				messagesRef.current.length > 0 &&
 				!isSendingRef.current &&
+				!hasActiveSubagentRef.current &&
 				!hasActivePermissionRef.current &&
 				!hasActiveElicitationRef.current &&
 				!sessionHistoryLoadingRef.current,
