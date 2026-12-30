@@ -11,6 +11,7 @@ import {
 	TRACE_VERBOSITY_SUMMARY,
 	extractToolCommand,
 	groupTraceContent,
+	hasSubagentToolCall,
 	hiddenBufferActiveLabel,
 	hiddenTraceSummary,
 	isHiddenTraceItem,
@@ -590,6 +591,19 @@ describe("hiddenTraceSummary", () => {
 		expect(hiddenBufferActiveLabel([readCall("r1")])).toBe(
 			"Working\u2026",
 		);
+		expect(hasSubagentToolCall([singleAgySubagent])).toBe(true);
+		expect(hasSubagentToolCall([readCall("r1")])).toBe(false);
+		expect(
+			hiddenBufferActiveLabel([singleAgySubagent], {
+				awaitingSubagent: true,
+			}),
+		).toBe("Awaiting subagent results\u2026");
+		expect(
+			hiddenBufferActiveLabel(
+				[{ ...batchAgySubagent, status: "completed" }],
+				{ awaitingSubagent: true },
+			),
+		).toBe("Awaiting 6 subagents\u2026");
 	});
 });
 

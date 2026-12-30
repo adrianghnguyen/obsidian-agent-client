@@ -335,12 +335,23 @@ export function hiddenTraceSummary(items: HiddenTraceItem[]): string {
 	return parts.length > 0 ? parts.join("\u2026 ") : "Working";
 }
 
+/** True when at least one item in a Hidden trace buffer is a subagent call. */
+export function hasSubagentToolCall(items: HiddenTraceItem[]): boolean {
+	return items.some(
+		(item) => item.type === "tool_call" && isSubagentToolCall(item),
+	);
+}
+
 /**
  * Live label for the collapsed Hidden-mode turn buffer while at least one
- * tool call is in flight. Surfaces active subagents explicitly so the user
- * knows a background subagent is still running.
+ * tool call is in flight or a turn with a dispatched subagent is still
+ * awaiting results. Surfaces active subagents explicitly so the user knows
+ * a background subagent is still running.
  */
-export function hiddenBufferActiveLabel(items: HiddenTraceItem[]): string {
+export function hiddenBufferActiveLabel(
+	items: HiddenTraceItem[],
+	options: { awaitingSubagent?: boolean } = {},
+): string {
 	const activeSubagents = items.filter(
 		(item): item is ToolCallMessageContent =>
 			item.type === "tool_call" &&
@@ -348,6 +359,18 @@ export function hiddenBufferActiveLabel(items: HiddenTraceItem[]): string {
 			isToolCallInFlight(item),
 	);
 	if (activeSubagents.length === 0) {
+		if (options.awaitingSubagent) {
+			const totalDispatched = items.reduce(
+				(sum, item) =>
+					item.type === "tool_call" && isSubagentToolCall(item)
+						? sum + countSubagentsInCall(item)
+						: sum,
+				0,
+			);
+			return totalDispatched <= 1
+				? "Awaiting subagent results\u2026"
+				: `Awaiting ${totalDispatched} subagents\u2026`;
+		}
 		return "Working\u2026";
 	}
 	const totalSubagents = activeSubagents.reduce(

@@ -18,12 +18,14 @@ import type {
 } from "../types/settings";
 import {
 	groupTraceContent,
+	hiddenBufferActiveLabel,
 	hiddenTraceSummary,
 	noisyToolGroupLabel,
 	shouldRenderThought,
 	thoughtExpandedByDefault,
 	type HiddenTraceItem,
 } from "../services/trace-verbosity";
+import { isToolCallInFlight } from "../services/tool-call-display";
 import { countFailedToolCalls } from "../services/tool-call-status";
 import { MarkdownRenderer } from "./shared/MarkdownRenderer";
 import { TerminalBlock } from "./TerminalBlock";
@@ -475,11 +477,12 @@ function HiddenTraceGroup({
 		{ includeUnexplained: toolCallFailureAnalysis === "strict" },
 	);
 	const inFlight = items.some(
-		(item) =>
-			item.type === "tool_call" &&
-			(item.status === "in_progress" || item.status === "pending"),
+		(item) => item.type === "tool_call" && isToolCallInFlight(item),
 	);
-	const label = hiddenTraceSummary(items);
+	const label =
+		inFlight && items.length > 0
+			? hiddenBufferActiveLabel(items)
+			: hiddenTraceSummary(items);
 
 	return (
 		<div
@@ -499,7 +502,7 @@ function HiddenTraceGroup({
 					}
 				}}
 			>
-				{showEmojis && (
+				{(inFlight || showEmojis) && (
 					<LucideIcon
 						name={inFlight ? "loader" : "ellipsis"}
 						className="agent-client-noisy-tool-group-icon"
@@ -593,10 +596,13 @@ function NoisyToolGroup({
 	const failedCount = countFailedToolCalls(items, {
 		includeUnexplained: toolCallFailureAnalysis === "strict",
 	});
+	const inFlight = items.some((item) => isToolCallInFlight(item));
 	const label = `${noisyToolGroupLabel(kind)} \u00b7 ${items.length}`;
 
 	return (
-		<div className="agent-client-noisy-tool-group">
+		<div
+			className={`agent-client-noisy-tool-group${inFlight ? " agent-client-hidden-trace-active" : ""}`}
+		>
 			<div
 				className="agent-client-noisy-tool-group-header"
 				role="button"
@@ -611,9 +617,9 @@ function NoisyToolGroup({
 					}
 				}}
 			>
-				{showEmojis && (
+				{(inFlight || showEmojis) && (
 					<LucideIcon
-						name={noisyKindIconName(kind)}
+						name={inFlight ? "loader" : noisyKindIconName(kind)}
 						className="agent-client-noisy-tool-group-icon"
 					/>
 				)}

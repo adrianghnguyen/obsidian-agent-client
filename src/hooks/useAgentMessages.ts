@@ -43,11 +43,13 @@ import {
 	rebuildToolCallIndex,
 	applySingleUpdate,
 	applyTurnDurationToLastAssistant,
+	abortInFlightToolCallsInLatestTurn,
 	findActiveElicitation,
 	findActivePermission,
 	selectOption,
 	shouldIgnoreSessionUpdate,
 } from "../services/message-state";
+import { hasActiveSubagentInLatestTurn } from "../services/tool-call-display";
 import { findAgentSettings } from "../services/session-helpers";
 
 // ============================================================================
@@ -78,6 +80,8 @@ export interface UseAgentMessagesReturn {
 	// Message state
 	messages: ChatMessage[];
 	isSending: boolean;
+	/** True when the latest live turn still has an in-flight subagent tool call. */
+	hasActiveSubagent: boolean;
 	lastUserMessage: string | null;
 
 	// Message operations
@@ -143,6 +147,11 @@ export function useAgentMessages(
 	);
 	const [isSending, setIsSending] = useState(
 		() => hydration?.isSending ?? false,
+	);
+	// Gates `hasActiveSubagent` so a restored session with a stale in_progress
+	// subagent from disk does not spin the tab/status bar forever.
+	const [liveTurnActive, setLiveTurnActive] = useState(
+		() => hydration?.isSending === true,
 	);
 	const [lastUserMessage, setLastUserMessage] = useState<string | null>(null);
 
@@ -259,6 +268,12 @@ export function useAgentMessages(
 				return;
 			}
 			pendingUpdatesRef.current.push(update);
+			if (
+				update.type === "tool_call" ||
+				update.type === "tool_call_update"
+			) {
+				setLiveTurnActive(true);
+			}
 			// Elicitation requests/updates must surface immediately (and fire
 			// desktop notifications) even when the window is minimized/hidden
 			// and Chromium pauses requestAnimationFrame.
@@ -335,10 +350,13 @@ export function useAgentMessages(
 						toolCallIndexRef.current,
 					);
 				}
-				return result;
+				return abortInFlightToolCallsInLatestTurn(result);
 			});
+		} else {
+			setMessages((prev) => abortInFlightToolCallsInLatestTurn(prev));
 		}
 
+		setLiveTurnActive(false);
 		setIsSending(false);
 	}, []);
 
@@ -346,6 +364,7 @@ export function useAgentMessages(
 		setMessages([]);
 		toolCallIndexRef.current.clear();
 		setLastUserMessage(null);
+		setLiveTurnActive(false);
 		setIsSending(false);
 		setErrorInfo(null);
 	}, [setErrorInfo]);
@@ -370,6 +389,7 @@ export function useAgentMessages(
 
 			setMessages(chatMessages);
 			rebuildToolCallIndex(chatMessages, toolCallIndexRef.current);
+			setLiveTurnActive(false);
 			setIsSending(false);
 			setErrorInfo(null);
 		},
@@ -380,6 +400,7 @@ export function useAgentMessages(
 		(localMessages: ChatMessage[]): void => {
 			setMessages(localMessages);
 			rebuildToolCallIndex(localMessages, toolCallIndexRef.current);
+			setLiveTurnActive(false);
 			setIsSending(false);
 			setErrorInfo(null);
 		},
@@ -521,6 +542,7 @@ export function useAgentMessages(
 			};
 			addMessage(userMessage);
 
+			setLiveTurnActive(true);
 			setIsSending(true);
 			setLastUserMessage(content);
 			activeTurnTimingRef.current = {
@@ -770,9 +792,15 @@ export function useAgentMessages(
 	// Return
 	// ============================================================
 
+	const hasActiveSubagent = useMemo(
+		() => liveTurnActive && hasActiveSubagentInLatestTurn(messages),
+		[liveTurnActive, messages],
+	);
+
 	return {
 		messages,
 		isSending,
+		hasActiveSubagent,
 		lastUserMessage,
 		sendMessage,
 		clearMessages,

@@ -314,12 +314,14 @@ export function MessageList({
 	const latestItemStart =
 		latestItemIndex >= 0 ? (getTurnItemStart(latestItemIndex) ?? -1) : -1;
 	const spacerAnchorStart =
-		latestItemIndex > lastUserIndex && latestItemStart >= 0
-			? latestItemStart
-			: lastUserStart;
+		!isSending || lastUserIndex < 0
+			? -1
+			: latestItemIndex > lastUserIndex && latestItemStart >= 0
+				? latestItemStart
+				: lastUserStart;
 
 	const spacerHeight = computeStreamDownwardsSpacerHeight({
-		enabled: streamResponsesDownwards,
+		enabled: streamResponsesDownwards && isSending && lastUserIndex >= 0,
 		clientHeight: viewportHeight,
 		lastUserStart,
 		anchorStart: spacerAnchorStart,
@@ -825,7 +827,7 @@ export function MessageList({
 			<div className="agent-client-messages-shell">
 				<div
 					ref={containerRef}
-					className="agent-client-chat-view-messages"
+					className="agent-client-chat-view-messages agent-client-chat-view-messages-empty"
 				>
 					<div className="agent-client-chat-empty-state">
 						{isRestoringSession
@@ -948,6 +950,11 @@ export function MessageList({
 										onFork={onForkFromMessage}
 										onQuickReply={onQuickReply}
 										isSending={isSending}
+										isActiveTurn={
+											isSending &&
+											virtualItem.index ===
+												displayItems.length - 1
+										}
 										streamingMessageId={
 											isSending
 												? (messages[messages.length - 1]

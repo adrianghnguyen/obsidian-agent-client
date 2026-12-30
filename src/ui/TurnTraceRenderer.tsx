@@ -19,6 +19,7 @@ import {
 import { formatElapsedDuration } from "../utils/format-elapsed-duration";
 import {
 	groupTraceContent,
+	hasSubagentToolCall,
 	hiddenBufferActiveLabel,
 	hiddenTraceSummary,
 	noisyToolGroupLabel,
@@ -60,6 +61,8 @@ interface TurnTraceRendererProps {
 	onFork?: (messageId: string) => void;
 	/** Message id that is still streaming, if any. */
 	streamingMessageId?: string | null;
+	/** True when this turn is the latest active turn while a prompt is in flight. */
+	isActiveTurn?: boolean;
 	onQuickReply?: (text: string) => void;
 	isSending?: boolean;
 }
@@ -139,6 +142,7 @@ function HiddenTurnBuffer({
 	sessionId,
 	toolCallFailureAnalysis,
 	onApprovePermission,
+	isActiveTurn = false,
 }: {
 	items: HiddenTraceItem[];
 	plugin: AgentClientPlugin;
@@ -149,6 +153,7 @@ function HiddenTurnBuffer({
 		requestId: string,
 		optionId: string,
 	) => Promise<void>;
+	isActiveTurn?: boolean;
 }) {
 	const [expanded, setExpanded] = useState(false);
 	const showEmojis = plugin.settings.displaySettings.showEmojis;
@@ -158,12 +163,15 @@ function HiddenTurnBuffer({
 		),
 		{ includeUnexplained: toolCallFailureAnalysis === "strict" },
 	);
-	const inFlight = items.some(
+	const hasInFlightTool = items.some(
 		(item) => item.type === "tool_call" && isToolCallInFlight(item),
 	);
+	const awaitingSubagent =
+		isActiveTurn && !hasInFlightTool && hasSubagentToolCall(items);
+	const inFlight = hasInFlightTool || awaitingSubagent;
 	const label =
 		inFlight && items.length > 0
-			? hiddenBufferActiveLabel(items)
+			? hiddenBufferActiveLabel(items, { awaitingSubagent })
 			: hiddenTraceSummary(items);
 	const compactGroups = groupTraceContent(items, "compact");
 
@@ -185,7 +193,7 @@ function HiddenTurnBuffer({
 					}
 				}}
 			>
-				{showEmojis && (
+				{(inFlight || showEmojis) && (
 					<LucideIcon
 						name={inFlight ? "loader" : "ellipsis"}
 						className="agent-client-noisy-tool-group-icon"
@@ -248,9 +256,7 @@ function NoisyToolGroup({
 	const failedCount = countFailedToolCalls(items, {
 		includeUnexplained: toolCallFailureAnalysis === "strict",
 	});
-	const inFlight = items.some(
-		(item) => item.status === "in_progress" || item.status === "pending",
-	);
+	const inFlight = items.some((item) => isToolCallInFlight(item));
 	const label = `${noisyToolGroupLabel(kind)} \u00b7 ${items.length}`;
 
 	return (
@@ -271,7 +277,7 @@ function NoisyToolGroup({
 					}
 				}}
 			>
-				{showEmojis && (
+				{(inFlight || showEmojis) && (
 					<LucideIcon
 						name={inFlight ? "loader" : noisyKindIconName(kind)}
 						className="agent-client-noisy-tool-group-icon"
@@ -413,6 +419,8 @@ function TurnContentBlock({
 		requestId: string,
 		optionId: string,
 	) => Promise<void>;
+	/** True when this turn is the latest active turn while a prompt is in flight. */
+	isActiveTurn?: boolean;
 	onQuickReply?: (text: string) => void;
 	isSending?: boolean;
 }) {
@@ -469,6 +477,7 @@ export const TurnTraceRenderer = React.memo(function TurnTraceRenderer({
 	onRespondElicitation,
 	onFork,
 	streamingMessageId,
+	isActiveTurn = false,
 	onQuickReply,
 	isSending,
 }: TurnTraceRendererProps) {
@@ -518,6 +527,7 @@ export const TurnTraceRenderer = React.memo(function TurnTraceRenderer({
 							sessionId={sessionId}
 							toolCallFailureAnalysis={toolCallFailureAnalysis}
 							onApprovePermission={onApprovePermission}
+							isActiveTurn={isActiveTurn}
 						/>
 					);
 				}
