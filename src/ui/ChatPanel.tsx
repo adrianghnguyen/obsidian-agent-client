@@ -84,6 +84,7 @@ import {
 } from "../services/pinned-model-defaults";
 import { SessionModeSuggestModal } from "./SessionModeModal";
 import { checkAgentUpdate } from "../services/update-checker";
+import { findAgentSettings } from "../services/session-helpers";
 import type { SessionStatus } from "../services/view-registry";
 import { PRESET_AGENTS } from "../services/preset-agents";
 import {
@@ -1567,18 +1568,28 @@ export const ChatPanel = React.memo(function ChatPanel({
 	// Effects - Agent Update Check
 	// ============================================================
 	useEffect(() => {
-		if (!isSessionReady || !session.agentInfo?.name) {
+		if (!isSessionReady || (!session.agentId && !session.agentInfo?.name)) {
 			return;
 		}
 
-		checkAgentUpdate(
-			session.agentInfo as { name: string; version?: string },
-		)
+		const agentSettings = session.agentId
+			? findAgentSettings(plugin.settings, session.agentId)
+			: null;
+
+		checkAgentUpdate({
+			agentId: session.agentId || undefined,
+			name: session.agentInfo?.name,
+			version: session.agentInfo?.version,
+			command: agentSettings?.command,
+			args: agentSettings?.args,
+			wslMode: plugin.settings.windowsWslMode,
+			wslDistribution: plugin.settings.windowsWslDistribution,
+		})
 			.then(setAgentUpdateNotification)
 			.catch((error) => {
 				logger.error("Failed to check agent update:", error);
 			});
-	}, [isSessionReady, session.agentInfo, logger]);
+	}, [isSessionReady, session.agentId, session.agentInfo, plugin, logger]);
 
 	// ============================================================
 	// Effects - Save Session Messages on Turn End
