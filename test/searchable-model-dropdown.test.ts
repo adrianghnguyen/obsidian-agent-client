@@ -621,4 +621,104 @@ describe("SearchableModelDropdown", () => {
 		expect(screen.queryByRole("dialog")).toBeNull();
 		expect(onHotkeyClose).toHaveBeenCalledTimes(1);
 	});
+
+	it("skips step 2 and shows a hint badge for managed-effort models", () => {
+		const onChange = vi.fn();
+		const onTogglePin = vi.fn();
+		const orchDesc =
+			"Effort is managed automatically (defaults to High). Selecting skips Thinking Level. Configure in agy with /model.";
+
+		render(
+			React.createElement(SearchableModelDropdown, {
+				label: "Gemini Neon",
+				title: "Model",
+				items: [
+					{ value: "gemini-4-neon", label: "Gemini Neon" },
+					{
+						value: "gemini-pro-orchestrator-neon",
+						label: "Orchestrator (Neon)",
+						hint: "Managed",
+						description: orchDesc,
+						noSecondaryStep: true,
+					},
+				],
+				currentValue: "gemini-4-neon",
+				onChange,
+				searchable: false,
+				onTogglePin,
+				secondary: {
+					label: "High",
+					title: "Thinking Level",
+					items: [{ value: "high", label: "High" }],
+					currentValue: "high",
+					onChange: vi.fn(),
+				},
+			}),
+		);
+
+		fireEvent.click(screen.getByTitle("Model & Thinking Level"));
+		const orchBtn = screen
+			.getByText("Orchestrator (Neon)")
+			.closest("button") as HTMLButtonElement;
+		expect(orchBtn.getAttribute("title")).toBe(orchDesc);
+		expect(orchBtn.getAttribute("aria-label")).toBe(
+			`Orchestrator (Neon), Managed. ${orchDesc}`,
+		);
+		expect(orchBtn.textContent).toContain("Managed");
+		expect(
+			orchBtn.querySelector(".agent-client-model-search-next-icon"),
+		).toBeNull();
+
+		// ArrowRight on a noSecondaryStep row does not enter step 2 or close
+		orchBtn.focus();
+		fireEvent.keyDown(orchBtn, { key: "ArrowRight" });
+		expect(
+			screen.queryByRole("dialog", { name: "Thinking Level" }),
+		).toBeNull();
+		expect(onChange).not.toHaveBeenCalled();
+
+		// Clicking selects immediately and closes without flashing step 2
+		fireEvent.click(orchBtn);
+		expect(onChange).toHaveBeenCalledWith("gemini-pro-orchestrator-neon");
+		expect(screen.queryByRole("dialog")).toBeNull();
+	});
+
+	it("guards ArrowRight on noSecondaryStep rows in searchable (>10 models) mode", () => {
+		const onChange = vi.fn();
+		const manyItems: ModelSelectItem[] = [
+			...items,
+			{
+				value: "gemini-pro-orchestrator-neon",
+				label: "Orchestrator (Neon)",
+				hint: "Managed",
+				noSecondaryStep: true,
+			},
+		];
+
+		render(
+			React.createElement(SearchableModelDropdown, {
+				label: "Orchestrator (Neon)",
+				title: "Model",
+				items: manyItems,
+				currentValue: "gemini-pro-orchestrator-neon",
+				onChange,
+				searchable: true,
+				secondary: {
+					label: "High",
+					title: "Thinking Level",
+					items: [{ value: "high", label: "High" }],
+					currentValue: "high",
+					onChange: vi.fn(),
+				},
+			}),
+		);
+
+		fireEvent.click(screen.getByTitle("Model & Thinking Level"));
+		const search = screen.getByLabelText("Search models");
+		fireEvent.keyDown(search, { key: "ArrowRight" });
+		expect(
+			screen.queryByRole("dialog", { name: "Thinking Level" }),
+		).toBeNull();
+		expect(onChange).not.toHaveBeenCalled();
+	});
 });
