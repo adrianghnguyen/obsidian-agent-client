@@ -157,4 +157,25 @@ describe("icon and label", () => {
 		expect(toolCallStatusIcon("failed", c, "lenient")).toBe("x");
 		expect(toolCallStatusLabel("failed", c, "lenient")).toBe("Failed");
 	});
+
+	it("returns loader for in_progress and pending tool calls", () => {
+		const c = call({ status: "in_progress" });
+		expect(toolCallStatusIcon("in_progress", c, "lenient")).toBe("loader");
+		expect(toolCallStatusIcon("pending", c, "lenient")).toBe("loader");
+		expect(toolCallStatusIcon("in_progress", c, "strict")).toBe("loader");
+	});
+
+	it("labels cancelled calls as Cancelled and excludes them from lenient failure counts", () => {
+		const c = call({
+			rawOutput: {
+				partial: "in progress",
+				cancelled: true,
+				message: "Tool call was cancelled before it finished.",
+			},
+		});
+		expect(toolCallStatusIcon("failed", c, "lenient")).toBe("slash");
+		expect(toolCallStatusLabel("failed", c, "lenient")).toBe("Cancelled");
+		expect(findToolFailureReason(c)).toBe("Cancelled before it finished.");
+		expect(countFailedToolCalls([c])).toBe(0);
+	});
 });

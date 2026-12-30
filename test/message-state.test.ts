@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+	abortInFlightToolCallsInLatestTurn,
 	applySingleUpdate,
 	applyUpsertToolCall,
 	findActivePermission,
@@ -264,5 +265,70 @@ describe("shouldIgnoreSessionUpdate", () => {
 				{ ignoreUpdates: false, hasInflightPrompt: false },
 			),
 		).toBe(false);
+	});
+});
+
+describe("abortInFlightToolCallsInLatestTurn", () => {
+	it("aborts top-level and nested in-flight calls in the latest turn only", () => {
+		const messages: ChatMessage[] = [
+			{
+				id: "u1",
+				role: "user",
+				content: [{ type: "text", text: "Turn 1" }],
+				timestamp: new Date(),
+			},
+			{
+				id: "a1",
+				role: "assistant",
+				content: [
+					toolCall({ toolCallId: "old-active", status: "in_progress" }),
+				],
+				timestamp: new Date(),
+			},
+			{
+				id: "u2",
+				role: "user",
+				content: [{ type: "text", text: "Turn 2" }],
+				timestamp: new Date(),
+			},
+			{
+				id: "a2",
+				role: "assistant",
+				content: [
+					toolCall({ toolCallId: "cur-active", status: "in_progress" }),
+					toolCall({
+						toolCallId: "cur-done",
+						status: "completed",
+						nestedCalls: [
+							toolCall({
+								toolCallId: "nested-pending",
+								status: "pending",
+							}),
+						],
+					}),
+				],
+				timestamp: new Date(),
+			},
+		];
+
+		const next = abortInFlightToolCallsInLatestTurn(messages);
+		expect(next).not.toBe(messages);
+
+		const oldBlock = next[1].content[0] as ToolCallMessageContent;
+		expect(oldBlock.status).toBe("in_progress");
+
+		const curActive = next[3].content[0] as ToolCallMessageContent;
+		expect(curActive.status).toBe("failed");
+		expect(curActive.rawOutput).toEqual({
+			cancelled: true,
+			message: "Tool call was cancelled before it finished.",
+		});
+
+		const curDone = next[3].content[1] as ToolCallMessageContent;
+		expect(curDone.status).toBe("completed");
+		expect(curDone.nestedCalls?.[0].status).toBe("failed");
+
+		// Calling again with no in-flight calls returns the same reference.
+		expect(abortInFlightToolCallsInLatestTurn(next)).toBe(next);
 	});
 });

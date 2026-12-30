@@ -3,7 +3,7 @@
  * No React, no ACP SDK.
  */
 
-import type { ToolCallMessageContent } from "../types/chat";
+import type { ChatMessage, ToolCallMessageContent } from "../types/chat";
 import { isRawInputRecord } from "../utils/raw-input";
 
 const SUBAGENT_TITLE_RE =
@@ -155,6 +155,31 @@ export function isToolCallInFlight(
 	}
 	if (!call.nestedCalls || call.nestedCalls.length === 0) return false;
 	return call.nestedCalls.some((child) => isToolCallInFlight(child));
+}
+
+/**
+ * True when the latest assistant turn (after the most recent user message)
+ * contains a subagent tool call that is still pending or in progress (including
+ * nested child calls). Stops at the last user message so stale historical
+ * turns never keep the session stuck in a busy state.
+ */
+export function hasActiveSubagentInLatestTurn(
+	messages: readonly ChatMessage[],
+): boolean {
+	for (let i = messages.length - 1; i >= 0; i--) {
+		const msg = messages[i];
+		if (msg.role === "user") break;
+		for (const block of msg.content) {
+			if (
+				block.type === "tool_call" &&
+				isSubagentToolCall(block) &&
+				isToolCallInFlight(block)
+			) {
+				return true;
+			}
+		}
+	}
+	return false;
 }
 
 function formatSubagentDescriptorsTitle(

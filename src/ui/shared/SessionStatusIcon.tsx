@@ -36,11 +36,13 @@ export function SessionStatusIcon({
 		if (iconRef.current) setIcon(iconRef.current, iconName);
 	}, [iconName]);
 
+	const showUnread = unread && status !== "busy";
+
 	return (
 		<span
 			ref={iconRef}
 			className={`agent-client-session-status-icon agent-client-session-status-${status}${
-				unread ? " is-unread" : ""
+				showUnread ? " is-unread" : ""
 			}`}
 		/>
 	);

@@ -33,6 +33,7 @@ import {
 import {
 	classifyToolCallFailure,
 	findToolFailureReason,
+	isCancelledToolCall,
 	toolCallStatusIcon,
 	toolCallStatusLabel,
 	type ToolCallFailureAnalysis,
@@ -195,7 +196,8 @@ export const ToolCallBlock = React.memo(function ToolCallBlock({
 
 	const failureReason = findToolFailureReason(content);
 	const aborted =
-		classifyToolCallFailure(content) === "aborted" &&
+		(classifyToolCallFailure(content) === "aborted" ||
+			isCancelledToolCall(content)) &&
 		toolCallFailureAnalysis !== "strict";
 	const statusLabel = toolCallStatusLabel(
 		status,
@@ -286,23 +288,27 @@ export const ToolCallBlock = React.memo(function ToolCallBlock({
 						</span>
 					)}
 					{(status !== "completed" || childInFlight) && (
-						<LucideIcon
-							name={
-								childInFlight && status === "completed"
-									? "loader"
-									: toolCallStatusIcon(
-											status,
-											content,
-											toolCallFailureAnalysis,
-										)
-							}
-							className={`agent-client-message-tool-call-status-icon agent-client-status-${aborted ? "aborted" : childInFlight && status === "completed" ? "in_progress" : status}`}
+						<span
+							role="img"
 							aria-label={
 								childInFlight && status === "completed"
-									? "Status: in progress"
+									? "Running"
 									: statusLabel
 							}
-						/>
+						>
+							<LucideIcon
+								name={
+									childInFlight && status === "completed"
+										? "loader"
+										: toolCallStatusIcon(
+												status,
+												content,
+												toolCallFailureAnalysis,
+											)
+								}
+								className={`agent-client-message-tool-call-status-icon agent-client-status-${aborted ? "aborted" : childInFlight && status === "completed" ? "in_progress" : status}`}
+							/>
+						</span>
 					)}
 					{foldDetails && (
 						<LucideIcon

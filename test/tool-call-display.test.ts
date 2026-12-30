@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
 	countSubagentsInCall,
+	hasActiveSubagentInLatestTurn,
 	isSubagentToolCall,
 	isToolCallInFlight,
 	resolveToolCallTitle,
@@ -162,5 +163,97 @@ describe("isSubagentToolCall", () => {
 				],
 			}),
 		).toBe(false);
+	});
+
+	it("detects active subagents only in the latest assistant turn", () => {
+		const staleTurn = [
+			{
+				id: "u1",
+				role: "user" as const,
+				content: [{ type: "text" as const, text: "Turn 1" }],
+				timestamp: new Date(),
+			},
+			{
+				id: "a1",
+				role: "assistant" as const,
+				content: [
+					{
+						type: "tool_call" as const,
+						toolCallId: "sub-old",
+						title: "Running invoke_subagent",
+						status: "in_progress" as const,
+						rawInput: {
+							Subagents: [{ Role: "Old Worker", TypeName: "research" }],
+						},
+					},
+				],
+				timestamp: new Date(),
+			},
+			{
+				id: "u2",
+				role: "user" as const,
+				content: [{ type: "text" as const, text: "Turn 2" }],
+				timestamp: new Date(),
+			},
+			{
+				id: "a2",
+				role: "assistant" as const,
+				content: [{ type: "text" as const, text: "Done" }],
+				timestamp: new Date(),
+			},
+		];
+		expect(hasActiveSubagentInLatestTurn(staleTurn)).toBe(false);
+
+		const activeTurn = [
+			...staleTurn,
+			{
+				id: "a3",
+				role: "assistant" as const,
+				content: [
+					{
+						type: "tool_call" as const,
+						toolCallId: "sub-live",
+						title: "Running invoke_subagent",
+						status: "completed" as const,
+						rawInput: {
+							Subagents: [{ Role: "Live Worker", TypeName: "research" }],
+						},
+						nestedCalls: [
+							{
+								type: "tool_call" as const,
+								toolCallId: "child-live",
+								status: "pending" as const,
+							},
+						],
+					},
+				],
+				timestamp: new Date(),
+			},
+		];
+		expect(hasActiveSubagentInLatestTurn(activeTurn)).toBe(true);
+
+		const nonSubagentInFlight = [
+			{
+				id: "u1",
+				role: "user" as const,
+				content: [{ type: "text" as const, text: "Read" }],
+				timestamp: new Date(),
+			},
+			{
+				id: "a1",
+				role: "assistant" as const,
+				content: [
+					{
+						type: "tool_call" as const,
+						toolCallId: "read-1",
+						kind: "read" as const,
+						title: "Read note",
+						status: "in_progress" as const,
+					},
+				],
+				timestamp: new Date(),
+			},
+		];
+		expect(hasActiveSubagentInLatestTurn(nonSubagentInFlight)).toBe(false);
 	});
 });
