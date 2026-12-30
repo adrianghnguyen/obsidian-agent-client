@@ -44,6 +44,7 @@ import {
 import {
 	computeStreamDownwardsSpacerHeight,
 	findLastUserDisplayIndex,
+	STREAM_DOWNWARDS_MAX_SPACER_PX,
 	STREAM_DOWNWARDS_TOP_INSET_PX,
 } from "../services/stream-downwards";
 import {
@@ -327,6 +328,7 @@ export function MessageList({
 		anchorStart: spacerAnchorStart,
 		totalContentHeight: totalVirtualSize,
 		loadingIndicatorHeight: isSending ? 36 : 0,
+		maxSpacerPx: STREAM_DOWNWARDS_MAX_SPACER_PX,
 	});
 
 	// ============================================================

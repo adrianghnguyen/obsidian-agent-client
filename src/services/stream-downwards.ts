@@ -9,6 +9,9 @@ import type { DisplayListItem } from "./trace-turn";
 /** Default breathing room (px) kept above an anchored prompt at viewport top. */
 export const STREAM_DOWNWARDS_TOP_INSET_PX = 12;
 
+/** Maximum trailing cushion (px) reserved beneath the active spinner while streaming. */
+export const STREAM_DOWNWARDS_MAX_SPACER_PX = 96;
+
 export interface StreamDownwardsSpacerInput {
 	/** Whether stream-downwards mode is enabled. */
 	enabled: boolean;
@@ -24,6 +27,8 @@ export interface StreamDownwardsSpacerInput {
 	loadingIndicatorHeight?: number;
 	/** Top inset (px) above the anchored prompt. */
 	topInsetPx?: number;
+	/** Optional upper cap (px) on the spacer height. */
+	maxSpacerPx?: number;
 }
 
 /**
@@ -63,5 +68,12 @@ export function computeStreamDownwardsSpacerHeight(
 		Math.max(0, input.loadingIndicatorHeight ?? 0);
 	const topInset = input.topInsetPx ?? STREAM_DOWNWARDS_TOP_INSET_PX;
 
-	return Math.max(0, Math.ceil(input.clientHeight - activeTurnHeight - topInset));
+	const rawHeight = Math.max(
+		0,
+		Math.ceil(input.clientHeight - activeTurnHeight - topInset),
+	);
+	if (input.maxSpacerPx !== undefined && input.maxSpacerPx >= 0) {
+		return Math.min(rawHeight, input.maxSpacerPx);
+	}
+	return rawHeight;
 }
